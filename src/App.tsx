@@ -1,20 +1,23 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Activity,
   Columns2,
   Hospital,
   MapPinned,
   Mic,
+  Pill,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
 import { PatientApp } from './components/PatientApp';
 import { ClinicDashboard } from './components/ClinicDashboard';
 import { NearbyHospitals } from './components/NearbyHospitals';
+import { MedicineAccess } from './components/MedicineAccess';
 import { runTriageEngine } from './engine/triageEngine';
-import type { CaseStatus, Facility, SmsLogEntry, TriageReport } from './types';
+import { CONTEXT_ANCHORS, FACILITIES } from './data/facilities';
+import type { CaseStatus, Facility, MedicineOrder, SmsLogEntry, TriageReport } from './types';
 
-type ViewMode = 'split' | 'patient' | 'clinic' | 'hospitals';
+type ViewMode = 'split' | 'patient' | 'clinic' | 'hospitals' | 'medicines';
 
 const INITIAL_REPORT = runTriageEngine({
   patientName: 'Mahesh Gowda (Village Resident)',
@@ -49,6 +52,8 @@ export function App() {
   const [latestPatientReport, setLatestPatientReport] =
     useState<TriageReport | null>(null);
   const [smsLogs, setSmsLogs] = useState<SmsLogEntry[]>([INITIAL_SMS]);
+  const [medicineOrders, setMedicineOrders] = useState<MedicineOrder[]>([]);
+  const [selectedPharmacyId, setSelectedPharmacyId] = useState<string | null>(null);
 
   const handleNewReport = (report: TriageReport) => {
     setReports((prev) => [report, ...prev]);
@@ -144,6 +149,26 @@ export function App() {
     ]);
   };
 
+  const handleMedicineOrder = (order: MedicineOrder) => {
+    setMedicineOrders((prev) => [order, ...prev]);
+    setSmsLogs((prev) => [
+      {
+        id: `sms-med-${Date.now()}`,
+        timestamp: order.timestamp,
+        recipient: `${order.facilityName}`,
+        message: `[PRAANA-MED] ${order.patientName} requested ${order.items.length} item(s) (${order.deliveryMode}) from ${order.facilityName}. Total ₹${order.totalInr}. ETA ${order.etaMin} min.`,
+        gatewayStatus: 'DELIVERED',
+      },
+      ...prev,
+    ]);
+  };
+
+  const activeContext = latestPatientReport?.contextMode ?? 'rural';
+  const patientPos = useMemo(() => {
+    const anchor = CONTEXT_ANCHORS[activeContext];
+    return { lat: anchor.lat + 0.0018, lng: anchor.lng - 0.0012 };
+  }, [activeContext]);
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       {/* Top Navbar */}
@@ -214,6 +239,17 @@ export function App() {
               <MapPinned className="w-3.5 h-3.5" />
               Nearby Care
             </button>
+            <button
+              onClick={() => setViewMode('medicines')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                viewMode === 'medicines'
+                  ? 'bg-violet-600 text-white shadow'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Pill className="w-3.5 h-3.5" />
+              Medicines
+            </button>
           </div>
         </div>
       </header>
@@ -271,7 +307,27 @@ export function App() {
 
           {viewMode === 'hospitals' && (
             <div>
-              <NearbyHospitals onRoute={handleRouteFacility} />
+              <NearbyHospitals
+                onRoute={handleRouteFacility}
+                onOpenMedicines={(facilityId) => {
+                  if (facilityId) setSelectedPharmacyId(facilityId);
+                  setViewMode('medicines');
+                }}
+              />
+            </div>
+          )}
+
+          {viewMode === 'medicines' && (
+            <div>
+              <MedicineAccess
+                facilities={FACILITIES}
+                patientPos={patientPos}
+                contextMode={activeContext}
+                patientName={latestPatientReport?.patientName ?? 'Patient'}
+                onOrderPlaced={handleMedicineOrder}
+                orders={medicineOrders}
+                initialPharmacyId={selectedPharmacyId}
+              />
             </div>
           )}
         </div>

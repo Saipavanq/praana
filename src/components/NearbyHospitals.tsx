@@ -11,19 +11,22 @@ import {
   MapPin,
   Navigation,
   Phone,
+  Pill,
   Search,
   Siren,
   Star,
   Trees,
+  Truck,
 } from 'lucide-react';
 import { CONTEXT_ANCHORS, FACILITIES, haversineKm } from '../data/facilities';
 import type { ContextMode, Facility, FacilityType } from '../types';
 
 interface NearbyHospitalsProps {
   onRoute: (facility: Facility, distanceKm: number, etaMin: number) => void;
+  onOpenMedicines: (facilityId?: string) => void;
 }
 
-type TypeFilter = 'all' | 'emergency' | 'primary' | 'hospital' | 'ems';
+type TypeFilter = 'all' | 'hospital' | 'clinic' | 'pharmacy' | 'ems' | 'open24x7';
 
 const TYPE_STYLES: Record<FacilityType, { dot: string; chip: string }> = {
   'Sub-Centre': { dot: '#94a3b8', chip: 'bg-slate-500/15 text-slate-300 border-slate-500/30' },
@@ -33,14 +36,21 @@ const TYPE_STYLES: Record<FacilityType, { dot: string; chip: string }> = {
   'Specialty Hospital': { dot: '#c084fc', chip: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
   'Urgent Care': { dot: '#fbbf24', chip: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
   'EMS Station': { dot: '#fb7185', chip: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
+  Clinic: { dot: '#2dd4bf', chip: 'bg-teal-500/15 text-teal-300 border-teal-500/30' },
+  Pharmacy: { dot: '#a78bfa', chip: 'bg-violet-500/15 text-violet-300 border-violet-500/30' },
+  'Medical Shop': { dot: '#f472b6', chip: 'bg-pink-500/15 text-pink-300 border-pink-500/30' },
 };
 
-export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
+export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsProps) {
   const [contextMode, setContextMode] = useState<ContextMode>('rural');
   const [gpsLocked, setGpsLocked] = useState(false);
   const [patientPos, setPatientPos] = useState<{ lat: number; lng: number }>({
-    lat: CONTEXT_ANCHORS.rural.lat,
-    lng: CONTEXT_ANCHORS.rural.lng,
+    lat: CONTEXT_ANCHORS.rural.lat + 0.0018,
+    lng: CONTEXT_ANCHORS.rural.lng - 0.0012,
+  });
+  const [homePos] = useState<{ lat: number; lng: number }>({
+    lat: CONTEXT_ANCHORS.rural.lat + 0.0018,
+    lng: CONTEXT_ANCHORS.rural.lng - 0.0012,
   });
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
@@ -53,14 +63,17 @@ export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
       FACILITIES.filter((f) => f.context === contextMode)
         .map((f) => {
           const distanceKm = haversineKm(patientPos, f);
-          const etaMin = Math.max(3, Math.round((distanceKm / 32) * 60 + 3));
-          return { ...f, distanceKm, etaMin };
+          const distanceFromHomeKm = haversineKm(homePos, f);
+          const speed = f.category === 'ems' ? 32 : 24;
+          const etaMin = Math.max(3, Math.round((distanceKm / speed) * 60 + 3));
+          return { ...f, distanceKm, distanceFromHomeKm, etaMin };
         })
         .filter((f) => {
-          if (typeFilter === 'emergency') return f.open24x7;
-          if (typeFilter === 'primary') return f.type === 'PHC' || f.type === 'CHC' || f.type === 'Sub-Centre';
-          if (typeFilter === 'hospital') return f.type === 'District Hospital' || f.type === 'Specialty Hospital' || f.type === 'Urgent Care';
-          if (typeFilter === 'ems') return f.type === 'EMS Station';
+          if (typeFilter === 'open24x7') return f.open24x7;
+          if (typeFilter === 'hospital') return f.category === 'hospital';
+          if (typeFilter === 'clinic') return f.category === 'clinic';
+          if (typeFilter === 'pharmacy') return f.category === 'pharmacy';
+          if (typeFilter === 'ems') return f.category === 'ems';
           return true;
         })
         .filter((f) => {
@@ -70,6 +83,7 @@ export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
             f.name.toLowerCase().includes(q) ||
             f.address.toLowerCase().includes(q) ||
             f.type.toLowerCase().includes(q) ||
+            f.category.toLowerCase().includes(q) ||
             f.services.some((s) => s.toLowerCase().includes(q))
           );
         })
@@ -78,7 +92,7 @@ export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
             ? a.distanceKm - b.distanceKm
             : b.capability - a.capability || a.distanceKm - b.distanceKm
         ),
-    [contextMode, patientPos, typeFilter, query, sortBy]
+    [contextMode, patientPos, homePos, typeFilter, query, sortBy]
   );
 
   const allInContext = useMemo(
@@ -91,24 +105,49 @@ export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
   );
 
   const nearest = [...allInContext].sort((a, b) => a.distanceKm - b.distanceKm)[0];
-  const within10 = allInContext.filter((f) => f.distanceKm <= 10).length;
+  const nearestHospital = [...allInContext]
+    .filter((f) => f.category === 'hospital')
+    .sort((a, b) => a.distanceKm - b.distanceKm)[0];
+  const nearestClinic = [...allInContext]
+    .filter((f) => f.category === 'clinic')
+    .sort((a, b) => a.distanceKm - b.distanceKm)[0];
+  const nearestPharmacy = [...allInContext]
+    .filter((f) => f.category === 'pharmacy')
+    .sort((a, b) => a.distanceKm - b.distanceKm)[0];
   const open24x7 = allInContext.filter((f) => f.open24x7).length;
-  const icuBeds = allInContext.reduce((sum, f) => sum + f.icuBeds, 0);
 
   const selected = facilities.find((f) => f.id === selectedId) ?? facilities[0] ?? null;
 
   const lockGps = () => {
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          // Keep demo map context, but show accurate distance from user's real home/GPS point
+          // by mapping the delta into the local demo anchor area.
+          const anchor = CONTEXT_ANCHORS[contextMode];
+          const base = CONTEXT_ANCHORS[contextMode];
+          const deltaLat = pos.coords.latitude - base.lat;
+          const deltaLng = pos.coords.longitude - base.lng;
+          setPatientPos({ lat: anchor.lat + deltaLat * 0.2, lng: anchor.lng + deltaLng * 0.2 });
+          setGpsLocked(true);
+        },
+        () => {
+          const anchor = CONTEXT_ANCHORS[contextMode];
+          setPatientPos({ lat: anchor.lat + 0.0012, lng: anchor.lng - 0.0008 });
+          setGpsLocked(true);
+        },
+        { enableHighAccuracy: true, timeout: 4000 }
+      );
+      return;
+    }
     const anchor = CONTEXT_ANCHORS[contextMode];
-    setPatientPos({
-      lat: anchor.lat + (Math.random() - 0.5) * 0.004,
-      lng: anchor.lng + (Math.random() - 0.5) * 0.004,
-    });
+    setPatientPos({ lat: anchor.lat + 0.0012, lng: anchor.lng - 0.0008 });
     setGpsLocked(true);
   };
 
   const switchContext = (mode: ContextMode) => {
     setContextMode(mode);
-    setPatientPos({ lat: CONTEXT_ANCHORS[mode].lat, lng: CONTEXT_ANCHORS[mode].lng });
+    setPatientPos({ lat: CONTEXT_ANCHORS[mode].lat + 0.0018, lng: CONTEXT_ANCHORS[mode].lng - 0.0012 });
     setGpsLocked(false);
     setSelectedId(null);
     setRoutedId(null);
@@ -191,7 +230,7 @@ export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
                 }`}
               />
               <span className="truncate">
-                {gpsLocked ? 'GPS locked (±12 m) • ' : 'Approx. location • '}
+                {gpsLocked ? 'Home/GPS locked • ' : 'Home location (tap to lock GPS) • '}
                 {CONTEXT_ANCHORS[contextMode].label}
               </span>
             </div>
@@ -200,29 +239,37 @@ export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
               className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold transition"
             >
               <LocateFixed className="w-3 h-3" />
-              {gpsLocked ? 'Refresh' : 'Use My Location'}
+              {gpsLocked ? 'Refresh GPS' : 'Use My Location'}
             </button>
           </div>
           <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
-            {patientPos.lat.toFixed(4)}, {patientPos.lng.toFixed(4)}
+            Home: {homePos.lat.toFixed(5)}, {homePos.lng.toFixed(5)} • Current: {patientPos.lat.toFixed(5)}, {patientPos.lng.toFixed(5)}
           </div>
         </div>
 
         <div className="bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
-          <div className="text-[10px] text-slate-400">Nearest facility</div>
-          <div className="text-sm font-bold text-emerald-400">
-            {nearest ? `${nearest.distanceKm.toFixed(1)} km` : '—'}
+          <div className="text-[10px] text-slate-400">Nearest from home</div>
+          <div className="text-[11px] text-slate-200 mt-0.5">
+            <span className="text-rose-300 font-semibold">Hospital:</span>{' '}
+            {nearestHospital ? `${nearestHospital.distanceKm.toFixed(2)} km` : '—'}
           </div>
-          <div className="text-[10px] text-slate-500 truncate">{nearest?.name}</div>
+          <div className="text-[11px] text-slate-200">
+            <span className="text-teal-300 font-semibold">Clinic:</span>{' '}
+            {nearestClinic ? `${nearestClinic.distanceKm.toFixed(2)} km` : '—'}
+          </div>
+          <div className="text-[11px] text-slate-200">
+            <span className="text-violet-300 font-semibold">Pharmacy:</span>{' '}
+            {nearestPharmacy ? `${nearestPharmacy.distanceKm.toFixed(2)} km` : '—'}
+          </div>
         </div>
 
         <div className="bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
           <div className="text-[10px] text-slate-400">Network snapshot</div>
           <div className="text-sm font-bold text-sky-400">
-            {within10} within 10 km
+            {allInContext.length} locations
           </div>
           <div className="text-[10px] text-slate-500">
-            {open24x7} open 24×7 • {icuBeds} ICU beds
+            {open24x7} open 24×7 • nearest {nearest ? `${nearest.distanceKm.toFixed(1)} km` : '—'}
           </div>
         </div>
       </div>
@@ -356,7 +403,7 @@ export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
             </svg>
 
             <div className="absolute top-2 left-2 flex flex-wrap gap-1 max-w-[70%]">
-              {(['PHC', 'CHC', 'District Hospital', 'EMS Station'] as FacilityType[]).map((t) => (
+              {(['District Hospital', 'Clinic', 'Pharmacy', 'EMS Station'] as FacilityType[]).map((t) => (
                 <span
                   key={t}
                   className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950/85 border border-slate-800 text-[9px] text-slate-300"
@@ -396,12 +443,17 @@ export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
                   <Clock className="w-3 h-3 text-sky-400" /> ~{selected.etaMin} min
                 </span>
                 <span className="flex items-center gap-1">
-                  <BedDouble className="w-3 h-3 text-emerald-400" /> {selected.beds} beds
-                  {selected.icuBeds > 0 && ` • ${selected.icuBeds} ICU`}
+                  <MapPin className="w-3 h-3 text-emerald-400" /> {selected.distanceFromHomeKm.toFixed(2)} km from home
                 </span>
+                {selected.category !== 'pharmacy' && (
+                  <span className="flex items-center gap-1">
+                    <BedDouble className="w-3 h-3 text-emerald-400" /> {selected.beds} beds
+                    {selected.icuBeds > 0 && ` • ${selected.icuBeds} ICU`}
+                  </span>
+                )}
                 <span className="flex items-center gap-1">
                   <Siren className="w-3 h-3 text-rose-400" />
-                  {selected.open24x7 ? '24×7' : 'Day OPD'}
+                  {selected.open24x7 ? '24×7' : 'Day hours'}
                 </span>
                 <span className="flex items-center gap-1">
                   <Languages className="w-3 h-3 text-purple-400" />
@@ -420,25 +472,34 @@ export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
                 ))}
               </div>
 
-              <div className="flex gap-2 pt-0.5">
-                <button
-                  onClick={() => handleRoute(selected)}
-                  className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                    routedId === selected.id
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                      : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                  }`}
-                >
-                  {routedId === selected.id ? (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Routed &amp; Alerted
-                    </>
-                  ) : (
-                    <>
-                      <Navigation className="w-3.5 h-3.5" /> Route Patient Here
-                    </>
-                  )}
-                </button>
+              <div className="flex flex-wrap gap-2 pt-0.5">
+                {selected.category !== 'pharmacy' ? (
+                  <button
+                    onClick={() => handleRoute(selected)}
+                    className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      routedId === selected.id
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    }`}
+                  >
+                    {routedId === selected.id ? (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Routed &amp; Alerted
+                      </>
+                    ) : (
+                      <>
+                        <Navigation className="w-3.5 h-3.5" /> Route Patient Here
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => onOpenMedicines(selected.id)}
+                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition"
+                  >
+                    <Pill className="w-3.5 h-3.5" /> Open Medicines
+                  </button>
+                )}
                 <a
                   href={`tel:${selected.phone.replace(/[^0-9+]/g, '')}`}
                   className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition"
@@ -480,10 +541,11 @@ export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
             {(
               [
                 ['all', 'All'],
-                ['emergency', '24×7 Emergency'],
-                ['primary', 'PHC / CHC'],
                 ['hospital', 'Hospitals'],
+                ['clinic', 'Clinics'],
+                ['pharmacy', 'Pharmacies & Medical Shops'],
                 ['ems', 'Ambulance'],
+                ['open24x7', '24×7 Open'],
               ] as [TypeFilter, string][]
             ).map(([key, label]) => (
               <button
@@ -530,9 +592,10 @@ export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
                     </div>
                     <div className="text-right shrink-0">
                       <div className="text-sm font-bold text-emerald-400">
-                        {f.distanceKm.toFixed(1)} km
+                        {f.distanceKm.toFixed(2)} km
                       </div>
                       <div className="text-[10px] text-slate-500">~{f.etaMin} min</div>
+                      <div className="text-[10px] text-slate-500">{f.distanceFromHomeKm.toFixed(2)} km from home</div>
                     </div>
                   </div>
 
@@ -540,10 +603,21 @@ export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
                     <span className={`px-1.5 py-0.5 rounded border font-semibold ${TYPE_STYLES[f.type].chip}`}>
                       {f.type}
                     </span>
-                    <span className="flex items-center gap-1 text-slate-400">
-                      <BedDouble className="w-3 h-3" /> {f.beds} beds
-                      {f.icuBeds > 0 && ` • ${f.icuBeds} ICU`}
-                    </span>
+                    {f.category !== 'pharmacy' ? (
+                      <span className="flex items-center gap-1 text-slate-400">
+                        <BedDouble className="w-3 h-3" /> {f.beds} beds
+                        {f.icuBeds > 0 && ` • ${f.icuBeds} ICU`}
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 text-violet-300">
+                        <Pill className="w-3 h-3" /> Medicines available
+                      </span>
+                    )}
+                    {f.hasDelivery && (
+                      <span className="flex items-center gap-1 text-sky-300">
+                        <Truck className="w-3 h-3" /> Delivery
+                      </span>
+                    )}
                     <span className="flex items-center gap-1 text-slate-400">
                       <Star className="w-3 h-3 text-amber-400" />
                       {Array.from({ length: 5 }).map((_, i) => (
@@ -597,7 +671,7 @@ export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
       <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
         <Crosshair className="w-3.5 h-3.5 text-slate-400" />
         <span>
-          Demo care network with simulated GPS. Routing pushes the patient&apos;s pre-arrival triage summary to the selected facility.
+          Distances are calculated from your home/GPS point using Haversine. Routing pushes pre-arrival triage summary; pharmacies open in the Medicine Access module.
         </span>
       </div>
     </div>

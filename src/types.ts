@@ -84,12 +84,18 @@ export type FacilityType =
   | 'District Hospital'
   | 'Specialty Hospital'
   | 'Urgent Care'
-  | 'EMS Station';
+  | 'EMS Station'
+  | 'Clinic'
+  | 'Pharmacy'
+  | 'Medical Shop';
+
+export type FacilityCategory = 'hospital' | 'clinic' | 'pharmacy' | 'ems';
 
 export interface Facility {
   id: string;
   name: string;
   type: FacilityType;
+  category: FacilityCategory;
   context: ContextMode;
   lat: number;
   lng: number;
@@ -101,6 +107,39 @@ export interface Facility {
   capability: number; // 1-5
   services: string[];
   languages: string[];
+  hasDelivery?: boolean;
+}
+
+export interface Medicine {
+  id: string;
+  name: string;
+  genericName: string;
+  category: 'Emergency' | 'Respiratory' | 'Cardiac' | 'Fever & Pain' | 'General' | 'Diabetes' | 'Gastrointestinal';
+  form: string;
+  strength: string;
+  requiresPrescription: boolean;
+  inStock: boolean;
+  priceInr: number;
+  description: string;
+  usage: string;
+}
+
+export interface CartItem {
+  medicineId: string;
+  quantity: number;
+}
+
+export interface MedicineOrder {
+  id: string;
+  timestamp: string;
+  facilityId: string;
+  facilityName: string;
+  patientName: string;
+  items: { medicineName: string; quantity: number; priceInr: number }[];
+  totalInr: number;
+  status: 'Requested' | 'Confirmed' | 'Out for Delivery' | 'Ready for Pickup';
+  deliveryMode: 'Pickup' | 'Home Delivery';
+  etaMin: number;
 }
 
 export interface DialectConfig {
