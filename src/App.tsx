@@ -6,8 +6,10 @@ import {
   MapPinned,
   Mic,
   Pill,
+  Settings,
   ShieldAlert,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { PatientApp } from './components/PatientApp';
 import { ClinicDashboard } from './components/ClinicDashboard';
@@ -15,6 +17,8 @@ import { NearbyHospitals } from './components/NearbyHospitals';
 import { MedicineAccess } from './components/MedicineAccess';
 import { runTriageEngine } from './engine/triageEngine';
 import { CONTEXT_ANCHORS, FACILITIES } from './data/facilities';
+import { useLanguage } from './i18n/LanguageContext';
+import { UI_LANGUAGES } from './i18n/translations';
 import type { CaseStatus, Facility, MedicineOrder, SmsLogEntry, TriageReport } from './types';
 
 type ViewMode = 'split' | 'patient' | 'clinic' | 'hospitals' | 'medicines';
@@ -54,6 +58,8 @@ export function App() {
   const [smsLogs, setSmsLogs] = useState<SmsLogEntry[]>([INITIAL_SMS]);
   const [medicineOrders, setMedicineOrders] = useState<MedicineOrder[]>([]);
   const [selectedPharmacyId, setSelectedPharmacyId] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const { t, lang, setLang, autoDetect, setAutoDetect } = useLanguage();
 
   const handleNewReport = (report: TriageReport) => {
     setReports((prev) => [report, ...prev]);
@@ -188,13 +194,14 @@ export function App() {
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                Vernacular Voice-First Symptom Triage &amp; Real-Time Clinic Routing
+                {t('app.tag')}
               </p>
             </div>
           </div>
 
+          <div className="flex items-center gap-2">
           {/* View Mode Switcher */}
-          <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800">
+          <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 overflow-x-auto">
             <button
               onClick={() => setViewMode('split')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
@@ -204,7 +211,7 @@ export function App() {
               }`}
             >
               <Columns2 className="w-3.5 h-3.5" />
-              Live Split Sync
+              {t('nav.split')}
             </button>
             <button
               onClick={() => setViewMode('patient')}
@@ -215,7 +222,7 @@ export function App() {
               }`}
             >
               <Mic className="w-3.5 h-3.5" />
-              Patient App
+              {t('nav.patient')}
             </button>
             <button
               onClick={() => setViewMode('clinic')}
@@ -226,7 +233,7 @@ export function App() {
               }`}
             >
               <Hospital className="w-3.5 h-3.5" />
-              Clinic Portal
+              {t('nav.clinic')}
             </button>
             <button
               onClick={() => setViewMode('hospitals')}
@@ -237,7 +244,7 @@ export function App() {
               }`}
             >
               <MapPinned className="w-3.5 h-3.5" />
-              Nearby Care
+              {t('nav.nearby')}
             </button>
             <button
               onClick={() => setViewMode('medicines')}
@@ -248,21 +255,84 @@ export function App() {
               }`}
             >
               <Pill className="w-3.5 h-3.5" />
-              Medicines
+              {t('nav.medicines')}
             </button>
+          </div>
+          <button
+            onClick={() => setShowSettings(true)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 text-xs font-semibold transition"
+            aria-label={t('nav.settings')}
+          >
+            <Settings className="w-4 h-4" />
+            <span className="hidden sm:inline">{t('nav.settings')}</span>
+          </button>
           </div>
         </div>
       </header>
+
+      {showSettings && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <Settings className="w-4 h-4 text-emerald-400" /> {t('settings.title')}
+              </h3>
+              <button onClick={() => setShowSettings(false)} className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <div className="text-xs font-semibold text-slate-200">{t('settings.language')}</div>
+                <p className="text-[11px] text-slate-400 mb-2">{t('settings.languageHint')}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {UI_LANGUAGES.map((l) => (
+                    <button
+                      key={l.code}
+                      onClick={() => setLang(l.code)}
+                      className={`px-3 py-2 rounded-xl text-xs font-medium border transition text-left ${
+                        lang === l.code
+                          ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                          : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
+                      }`}
+                    >
+                      <div>{l.native}</div>
+                      <div className="text-[10px] opacity-70">{l.label}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className="flex items-start gap-3 bg-slate-950/70 border border-slate-800 rounded-xl p-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoDetect}
+                  onChange={(e) => setAutoDetect(e.target.checked)}
+                  className="mt-0.5 accent-emerald-500"
+                />
+                <div>
+                  <div className="text-xs font-semibold text-slate-200">{t('settings.autoDetect')}</div>
+                  <div className="text-[11px] text-slate-400">{t('settings.autoDetectHint')}</div>
+                </div>
+              </label>
+            </div>
+            <div className="mt-4 flex justify-end">
+              <button onClick={() => setShowSettings(false)} className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+                {t('settings.close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main Content */}
       <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6">
         {/* Pipeline Strip */}
         <div className="mb-5 flex items-stretch gap-2 overflow-x-auto pb-1">
           {[
-            { icon: Mic, label: 'Vernacular Voice Intake', detail: '7 Indian dialects' },
-            { icon: Activity, label: 'Acoustic + NLP Analysis', detail: 'Distress & symptom extraction' },
-            { icon: ShieldAlert, label: 'Automated Triage Engine', detail: 'Critical / Urgent / Routine' },
-            { icon: Hospital, label: 'Clinic & EMS Routing', detail: 'Portal + 2G SMS + live GPS' },
+            { icon: Mic, label: t('pipeline.voice'), detail: t('pipeline.voiceD') },
+            { icon: Activity, label: t('pipeline.analysis'), detail: t('pipeline.analysisD') },
+            { icon: ShieldAlert, label: t('pipeline.triage'), detail: t('pipeline.triageD') },
+            { icon: Hospital, label: t('pipeline.routing'), detail: t('pipeline.routingD') },
           ].map((stage, idx) => (
             <div key={stage.label} className="flex items-center gap-2 shrink-0">
               <div className="flex items-center gap-2.5 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2">

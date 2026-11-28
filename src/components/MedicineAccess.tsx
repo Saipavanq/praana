@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
   CheckCircle2,
   Clock,
@@ -36,6 +37,7 @@ export function MedicineAccess({
   orders,
   initialPharmacyId,
 }: MedicineAccessProps) {
+  const { t } = useLanguage();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>('all');
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -148,10 +150,10 @@ export function MedicineAccess({
           </div>
           <div>
             <h2 className="text-base font-bold text-white leading-tight">
-              Medicine Access &amp; Pharmacy
+              {t('med.title')}
             </h2>
             <p className="text-xs text-slate-400">
-              Find medicines, check availability, and request pickup or home delivery
+              {t('med.subtitle')}
             </p>
           </div>
         </div>
@@ -170,7 +172,7 @@ export function MedicineAccess({
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search medicine, generic name..."
+                placeholder={t('med.search')}
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-violet-500"
               />
             </div>
@@ -181,7 +183,7 @@ export function MedicineAccess({
             >
               {categories.map((c) => (
                 <option key={c} value={c}>
-                  {c === 'all' ? 'All categories' : c}
+                  {c === 'all' ? t('med.allCats') : c}
                 </option>
               ))}
             </select>
@@ -209,7 +211,7 @@ export function MedicineAccess({
                           : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
                       }`}
                     >
-                      {m.inStock ? 'In Stock' : 'Out'}
+                      {m.inStock ? t('med.inStock') : t('med.out')}
                     </span>
                   </div>
                   <div className="text-[11px] text-slate-400 mt-1.5 flex-1">{m.description}</div>
@@ -217,7 +219,7 @@ export function MedicineAccess({
                     <div>
                       <div className="text-sm font-bold text-violet-300">₹{m.priceInr}</div>
                       <div className="text-[10px] text-slate-500">
-                        {m.requiresPrescription ? 'Rx required' : 'OTC'} • {m.category}
+                        {m.requiresPrescription ? t('med.rx') : t('med.otc')} • {m.category}
                       </div>
                     </div>
                     {inCart > 0 ? (
@@ -242,7 +244,7 @@ export function MedicineAccess({
                         disabled={!m.inStock}
                         className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold transition"
                       >
-                        Add
+                        {t('med.add')}
                       </button>
                     )}
                   </div>
@@ -256,7 +258,7 @@ export function MedicineAccess({
         <div className="lg:col-span-5 space-y-3">
           <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
             <div className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-              <Store className="w-3.5 h-3.5 text-violet-400" /> Select Pharmacy / Medical Shop
+              <Store className="w-3.5 h-3.5 text-violet-400" /> {t('med.selectPharmacy')}
             </div>
             <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
               {pharmacies.map((p) => (
@@ -296,7 +298,7 @@ export function MedicineAccess({
                     : 'bg-slate-900 border-slate-700 text-slate-400'
                 }`}
               >
-                <Package className="w-3.5 h-3.5" /> Pickup
+                <Package className="w-3.5 h-3.5" /> {t('med.pickup')}
               </button>
               <button
                 onClick={() => setDeliveryMode('Home Delivery')}
@@ -307,14 +309,14 @@ export function MedicineAccess({
                     : 'bg-slate-900 border-slate-700 text-slate-400'
                 }`}
               >
-                <Truck className="w-3.5 h-3.5" /> Home Delivery
+                <Truck className="w-3.5 h-3.5" /> {t('med.homeDelivery')}
               </button>
             </div>
           </div>
 
           <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
             <div className="text-xs font-semibold text-slate-300 mb-2 flex items-center gap-1.5">
-              <ShoppingCart className="w-3.5 h-3.5 text-violet-400" /> Cart
+              <ShoppingCart className="w-3.5 h-3.5 text-violet-400" /> {t('med.cart')}
             </div>
             <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
               {cartLines.map((l) => (
@@ -326,11 +328,11 @@ export function MedicineAccess({
                 </div>
               ))}
               {cartLines.length === 0 && (
-                <div className="text-[11px] text-slate-500">Add medicines to request from pharmacy.</div>
+                <div className="text-[11px] text-slate-500">{t('med.cartEmpty')}</div>
               )}
             </div>
             <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-800 text-sm">
-              <span className="text-slate-400">Total</span>
+              <span className="text-slate-400">{t('med.total')}</span>
               <span className="font-bold text-violet-300">₹{totalInr}</span>
             </div>
             <button
@@ -339,8 +341,8 @@ export function MedicineAccess({
               className="mt-2 w-full px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold transition"
             >
               {selectedPharmacy
-                ? `Request ${deliveryMode} from ${selectedPharmacy.name.split('—')[0].trim()}`
-                : 'Select a pharmacy'}
+                ? `${t('med.request')} ${deliveryMode === 'Home Delivery' ? t('med.homeDelivery') : t('med.pickup')} ${t('med.from')} ${selectedPharmacy.name.split('—')[0].trim()}`
+                : t('med.selectPharmacy')}
             </button>
             {selectedPharmacy && cartLines.length > 0 && (
               <div className="text-[10px] text-slate-500 mt-1.5 flex items-center gap-1">
@@ -356,7 +358,7 @@ export function MedicineAccess({
 
           <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
             <div className="text-xs font-semibold text-slate-300 mb-2 flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Recent Medicine Requests
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> {t('med.recent')}
             </div>
             <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
               {orders.slice(0, 4).map((o) => (
@@ -369,7 +371,7 @@ export function MedicineAccess({
                   <div className="text-slate-500 flex items-center gap-2 mt-0.5">
                     <span className="flex items-center gap-1">
                       {o.deliveryMode === 'Home Delivery' ? <Home className="w-3 h-3" /> : <MapPin className="w-3 h-3" />}
-                      {o.deliveryMode}
+                      {o.deliveryMode === 'Home Delivery' ? t('med.homeDelivery') : t('med.pickup')}
                     </span>
                     <span>₹{o.totalInr}</span>
                     <span>~{o.etaMin} min</span>
@@ -377,7 +379,7 @@ export function MedicineAccess({
                 </div>
               ))}
               {orders.length === 0 && (
-                <div className="text-[11px] text-slate-500">No medicine requests yet.</div>
+                <div className="text-[11px] text-slate-500">{t('med.noOrders')}</div>
               )}
             </div>
           </div>
@@ -385,7 +387,7 @@ export function MedicineAccess({
       </div>
 
       <p className="text-[10px] text-slate-500">
-        Demo only. Prescription medicines require clinician approval. In emergencies, use clinic/EMS routing first.
+        {t('med.demo')}
       </p>
     </div>
   );

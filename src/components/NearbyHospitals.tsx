@@ -19,7 +19,8 @@ import {
   Truck,
 } from 'lucide-react';
 import { CONTEXT_ANCHORS, FACILITIES, haversineKm } from '../data/facilities';
-import type { ContextMode, Facility, FacilityType } from '../types';
+import { useLanguage } from '../i18n/LanguageContext';
+import type { ContextMode, Facility, FacilityType } from '../types'
 
 interface NearbyHospitalsProps {
   onRoute: (facility: Facility, distanceKm: number, etaMin: number) => void;
@@ -42,6 +43,7 @@ const TYPE_STYLES: Record<FacilityType, { dot: string; chip: string }> = {
 };
 
 export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsProps) {
+  const { t } = useLanguage();
   const [contextMode, setContextMode] = useState<ContextMode>('rural');
   const [gpsLocked, setGpsLocked] = useState(false);
   const [patientPos, setPatientPos] = useState<{ lat: number; lng: number }>({
@@ -185,10 +187,10 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
           </div>
           <div>
             <h2 className="text-base font-bold text-white leading-tight">
-              Nearby Hospitals &amp; Health Centres
+              {t('nearby.title')}
             </h2>
             <p className="text-xs text-slate-400">
-              Live care network around the patient — distance, capability &amp; one-tap routing
+              {t('nearby.subtitle')}
             </p>
           </div>
         </div>
@@ -203,7 +205,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
             }`}
           >
             <Trees className="w-3.5 h-3.5" />
-            Rural Network
+            {t('nearby.rural')}
           </button>
           <button
             onClick={() => switchContext('urban')}
@@ -214,7 +216,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
-            Urban Network
+            {t('nearby.urban')}
           </button>
         </div>
       </div>
@@ -230,7 +232,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                 }`}
               />
               <span className="truncate">
-                {gpsLocked ? 'Home/GPS locked • ' : 'Home location (tap to lock GPS) • '}
+                {gpsLocked ? t('nearby.homeLocked') : t('nearby.homeApprox')}
                 {CONTEXT_ANCHORS[contextMode].label}
               </span>
             </div>
@@ -239,7 +241,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
               className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold transition"
             >
               <LocateFixed className="w-3 h-3" />
-              {gpsLocked ? 'Refresh GPS' : 'Use My Location'}
+              {gpsLocked ? t('nearby.refreshGps') : t('nearby.useLocation')}
             </button>
           </div>
           <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
@@ -248,28 +250,28 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
         </div>
 
         <div className="bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
-          <div className="text-[10px] text-slate-400">Nearest from home</div>
+          <div className="text-[10px] text-slate-400">{t('nearby.nearestHome')}</div>
           <div className="text-[11px] text-slate-200 mt-0.5">
-            <span className="text-rose-300 font-semibold">Hospital:</span>{' '}
+            <span className="text-rose-300 font-semibold">{t('nearby.hospital')}:</span>{' '}
             {nearestHospital ? `${nearestHospital.distanceKm.toFixed(2)} km` : '—'}
           </div>
           <div className="text-[11px] text-slate-200">
-            <span className="text-teal-300 font-semibold">Clinic:</span>{' '}
+            <span className="text-teal-300 font-semibold">{t('nearby.clinic')}:</span>{' '}
             {nearestClinic ? `${nearestClinic.distanceKm.toFixed(2)} km` : '—'}
           </div>
           <div className="text-[11px] text-slate-200">
-            <span className="text-violet-300 font-semibold">Pharmacy:</span>{' '}
+            <span className="text-violet-300 font-semibold">{t('nearby.pharmacy')}:</span>{' '}
             {nearestPharmacy ? `${nearestPharmacy.distanceKm.toFixed(2)} km` : '—'}
           </div>
         </div>
 
         <div className="bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
-          <div className="text-[10px] text-slate-400">Network snapshot</div>
+          <div className="text-[10px] text-slate-400">{t('nearby.network')}</div>
           <div className="text-sm font-bold text-sky-400">
-            {allInContext.length} locations
+            {allInContext.length} {t('nearby.locations')}
           </div>
           <div className="text-[10px] text-slate-500">
-            {open24x7} open 24×7 • nearest {nearest ? `${nearest.distanceKm.toFixed(1)} km` : '—'}
+            {open24x7} {t('nearby.open24')} • {t('nearby.nearest')} {nearest ? `${nearest.distanceKm.toFixed(1)} km` : '—'}
           </div>
         </div>
       </div>
@@ -443,11 +445,11 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                   <Clock className="w-3 h-3 text-sky-400" /> ~{selected.etaMin} min
                 </span>
                 <span className="flex items-center gap-1">
-                  <MapPin className="w-3 h-3 text-emerald-400" /> {selected.distanceFromHomeKm.toFixed(2)} km from home
+                  <MapPin className="w-3 h-3 text-emerald-400" /> {selected.distanceFromHomeKm.toFixed(2)} km {t('nearby.fromHome')}
                 </span>
                 {selected.category !== 'pharmacy' && (
                   <span className="flex items-center gap-1">
-                    <BedDouble className="w-3 h-3 text-emerald-400" /> {selected.beds} beds
+                    <BedDouble className="w-3 h-3 text-emerald-400" /> {selected.beds} {t('nearby.beds')}
                     {selected.icuBeds > 0 && ` • ${selected.icuBeds} ICU`}
                   </span>
                 )}
@@ -484,11 +486,11 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                   >
                     {routedId === selected.id ? (
                       <>
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Routed &amp; Alerted
+                        <CheckCircle2 className="w-3.5 h-3.5" /> {t('nearby.routed')}
                       </>
                     ) : (
                       <>
-                        <Navigation className="w-3.5 h-3.5" /> Route Patient Here
+                        <Navigation className="w-3.5 h-3.5" /> {t('nearby.routeHere')}
                       </>
                     )}
                   </button>
@@ -497,14 +499,14 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                     onClick={() => onOpenMedicines(selected.id)}
                     className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition"
                   >
-                    <Pill className="w-3.5 h-3.5" /> Open Medicines
+                    <Pill className="w-3.5 h-3.5" /> {t('nearby.openMeds')}
                   </button>
                 )}
                 <a
                   href={`tel:${selected.phone.replace(/[^0-9+]/g, '')}`}
                   className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition"
                 >
-                  <Phone className="w-3.5 h-3.5" /> Call
+                  <Phone className="w-3.5 h-3.5" /> {t('nearby.call')}
                 </a>
               </div>
             </div>
@@ -519,8 +521,8 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search hospital, service or area (e.g. ICU, X-Ray)"
-                aria-label="Search nearby facilities"
+                placeholder={t('nearby.search')}
+                aria-label={t('nearby.search')}
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
               />
             </div>
@@ -531,8 +533,8 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                 aria-label="Sort facilities"
                 className="bg-slate-950 border border-slate-800 rounded-xl px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
               >
-                <option value="distance">Nearest first</option>
-                <option value="capability">Highest capability</option>
+                <option value="distance">{t('nearby.sortNearest')}</option>
+                <option value="capability">{t('nearby.sortCap')}</option>
               </select>
             </div>
           </div>
@@ -540,12 +542,12 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
           <div className="flex flex-wrap gap-1.5">
             {(
               [
-                ['all', 'All'],
-                ['hospital', 'Hospitals'],
-                ['clinic', 'Clinics'],
-                ['pharmacy', 'Pharmacies & Medical Shops'],
-                ['ems', 'Ambulance'],
-                ['open24x7', '24×7 Open'],
+                ['all', t('nearby.all')],
+                ['hospital', t('nearby.hospitals')],
+                ['clinic', t('nearby.clinics')],
+                ['pharmacy', t('nearby.pharmacies')],
+                ['ems', t('nearby.ambulance')],
+                ['open24x7', t('nearby.open247')],
               ] as [TypeFilter, string][]
             ).map(([key, label]) => (
               <button
@@ -595,7 +597,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                         {f.distanceKm.toFixed(2)} km
                       </div>
                       <div className="text-[10px] text-slate-500">~{f.etaMin} min</div>
-                      <div className="text-[10px] text-slate-500">{f.distanceFromHomeKm.toFixed(2)} km from home</div>
+                      <div className="text-[10px] text-slate-500">{f.distanceFromHomeKm.toFixed(2)} km {t('nearby.fromHome')}</div>
                     </div>
                   </div>
 
@@ -605,17 +607,17 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                     </span>
                     {f.category !== 'pharmacy' ? (
                       <span className="flex items-center gap-1 text-slate-400">
-                        <BedDouble className="w-3 h-3" /> {f.beds} beds
+                        <BedDouble className="w-3 h-3" /> {f.beds} {t('nearby.beds')}
                         {f.icuBeds > 0 && ` • ${f.icuBeds} ICU`}
                       </span>
                     ) : (
                       <span className="flex items-center gap-1 text-violet-300">
-                        <Pill className="w-3 h-3" /> Medicines available
+                        <Pill className="w-3 h-3" /> {t('nearby.medsAvail')}
                       </span>
                     )}
                     {f.hasDelivery && (
                       <span className="flex items-center gap-1 text-sky-300">
-                        <Truck className="w-3 h-3" /> Delivery
+                        <Truck className="w-3 h-3" /> {t('nearby.delivery')}
                       </span>
                     )}
                     <span className="flex items-center gap-1 text-slate-400">
@@ -652,7 +654,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                       <Languages className="w-3 h-3" /> {f.languages.join(' • ')}
                     </span>
                     <span className="text-[10px] font-semibold text-emerald-400 flex items-center gap-1">
-                      View details <ArrowRight className="w-3 h-3" />
+                      {t('nearby.details')} <ArrowRight className="w-3 h-3" />
                     </span>
                   </div>
                 </button>
@@ -661,7 +663,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
 
             {facilities.length === 0 && (
               <div className="text-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl p-8">
-                No facility matches this search or filter. Try clearing the search.
+                {t('nearby.noMatch')}
               </div>
             )}
           </div>
@@ -671,7 +673,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
       <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
         <Crosshair className="w-3.5 h-3.5 text-slate-400" />
         <span>
-          Distances are calculated from your home/GPS point using Haversine. Routing pushes pre-arrival triage summary; pharmacies open in the Medicine Access module.
+          {t('nearby.demo')}
         </span>
       </div>
     </div>

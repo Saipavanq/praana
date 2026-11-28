@@ -12,6 +12,7 @@ import {
   Stethoscope,
   Volume2,
 } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
 import type { CaseStatus, SmsLogEntry, TriageReport } from '../types';
 
 interface ClinicDashboardProps {
@@ -26,6 +27,7 @@ export function ClinicDashboard({
   onUpdateStatus,
 }: ClinicDashboardProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { t } = useLanguage();
   const newestId = reports[0]?.id;
   const newestIsCritical = reports[0]?.triageLevel === 'CRITICAL';
 
@@ -54,10 +56,10 @@ export function ClinicDashboard({
           </div>
           <div>
             <h2 className="text-base font-bold text-white leading-tight">
-              Clinic &amp; EMS Command Portal
+              {t('nav.clinic')}
             </h2>
             <p className="text-xs text-slate-400">
-              Real-time pre-arrival triage feed &amp; SMS gateway
+              {t('pipeline.routingD')}
             </p>
           </div>
         </div>

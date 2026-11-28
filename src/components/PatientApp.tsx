@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
   CheckCircle2,
   Clock,
   HeartPulse,
+  Languages,
   MapPin,
   Mic,
   MicOff,
@@ -19,9 +20,11 @@ import {
   Volume2,
   Wind,
 } from 'lucide-react';
-import { DIALECT_LIST, DIALECTS } from '../data/dialects';
+import { DIALECTS } from '../data/dialects';
 import { runTriageEngine } from '../engine/triageEngine';
 import { useVoiceIntake } from '../hooks/useVoiceIntake';
+import { useLanguage } from '../i18n/LanguageContext';
+import { detectLanguageFromText, UI_LANGUAGES } from '../i18n/translations';
 import type {
   AcousticMetrics,
   ContextMode,
@@ -41,6 +44,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
   const [age, setAge] = useState(42);
   const [customText, setCustomText] = useState('');
   const [activeScenarioLabel, setActiveScenarioLabel] = useState<string | null>(null);
+  const { t, lang, autoDetect, setLang, detectedLang, setDetectedLang } = useLanguage();
 
   const {
     isListening,
@@ -58,6 +62,17 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
   } = useVoiceIntake();
 
   const dialectCfg = DIALECTS[dialect];
+
+  useEffect(() => {
+    if (!autoDetect) return;
+    const detected = detectLanguageFromText(transcript);
+    if (detected) {
+      setDetectedLang(detected);
+      if (detected !== lang) setLang(detected);
+      const map: Record<string, DialectCode> = { en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN', kn: 'kn-IN', te: 'te-IN', bn: 'bn-IN', mr: 'mr-IN' };
+      setDialect(map[detected]);
+    }
+  }, [transcript, autoDetect, lang, setLang, setDetectedLang]);
 
   const handleToggleMic = () => {
     if (isListening) {
@@ -177,10 +192,10 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
           </div>
           <div>
             <h2 className="text-base font-bold text-white leading-tight">
-              Patient Voice App
+              {t('patient.title')}
             </h2>
             <p className="text-xs text-slate-400">
-              Zero-menu vernacular voice intake &amp; spoken guidance
+              {t('patient.subtitle')}
             </p>
           </div>
         </div>
@@ -196,7 +211,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
             }`}
           >
             <Trees className="w-3.5 h-3.5" />
-            Rural PHC
+            {t('patient.rural')}
           </button>
           <button
             onClick={() => setContextMode('urban')}
@@ -207,7 +222,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
-            Urban EMS
+            {t('patient.urban')}
           </button>
         </div>
       </div>
@@ -215,71 +230,31 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
       {/* One-Click Scenario Demos */}
       <div className="bg-slate-950/70 border border-slate-800/90 rounded-xl p-3">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-          Instant Scenario Prototypes (Click to Simulate End-to-End)
+          {t('patient.scenarios')}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button
-            onClick={() => launchScenario('rural')}
-            className="text-left p-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition group"
-          >
-            <div className="flex items-center gap-1.5 text-amber-400 font-semibold text-xs">
-              <Wind className="w-3.5 h-3.5" />
-              1. Rural Laborer
-            </div>
-            <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
-              Sudden breathing difficulty &rarr; PHC + SMS Alert
-            </p>
+          <button onClick={() => launchScenario('rural')} className="text-left p-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition group">
+            <div className="flex items-center gap-1.5 text-amber-400 font-semibold text-xs"><Wind className="w-3.5 h-3.5" />{t('patient.s1t')}</div>
+            <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{t('patient.s1d')}</p>
           </button>
-
-          <button
-            onClick={() => launchScenario('urban')}
-            className="text-left p-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 transition group"
-          >
-            <div className="flex items-center gap-1.5 text-rose-400 font-semibold text-xs">
-              <HeartPulse className="w-3.5 h-3.5" />
-              2. Urban Elderly
-            </div>
-            <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
-              Chest pain &amp; tightness &rarr; 108 EMS + Live GPS
-            </p>
+          <button onClick={() => launchScenario('urban')} className="text-left p-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 transition group">
+            <div className="flex items-center gap-1.5 text-rose-400 font-semibold text-xs"><HeartPulse className="w-3.5 h-3.5" />{t('patient.s2t')}</div>
+            <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{t('patient.s2d')}</p>
           </button>
-
-          <button
-            onClick={() => launchScenario('routine')}
-            className="text-left p-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 transition group"
-          >
-            <div className="flex items-center gap-1.5 text-emerald-400 font-semibold text-xs">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              3. Routine Fever
-            </div>
-            <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
-              Mild fever &rarr; Home care + 24h Voice Follow-up
-            </p>
+          <button onClick={() => launchScenario('routine')} className="text-left p-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 transition group">
+            <div className="flex items-center gap-1.5 text-emerald-400 font-semibold text-xs"><CheckCircle2 className="w-3.5 h-3.5" />{t('patient.s3t')}</div>
+            <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{t('patient.s3d')}</p>
           </button>
         </div>
       </div>
 
-      {/* Dialect Selector */}
-      <div>
-        <div className="text-xs font-medium text-slate-400 mb-1.5">
-          Select Patient Dialect (Vernacular Voice Input &amp; Output)
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {DIALECT_LIST.map((d) => (
-            <button
-              key={d.code}
-              onClick={() => setDialect(d.code)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
-                dialect === d.code
-                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-              }`}
-            >
-              <span>{d.nativeName}</span>
-              <span className="ml-1 text-[10px] opacity-75">({d.label})</span>
-            </button>
-          ))}
-        </div>
+      {/* Voice status - dialects hidden, auto-detected or chosen in settings */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">
+          <Languages className="w-3.5 h-3.5 text-emerald-400" />
+          {t('patient.detectedLang')}: <span className="font-semibold text-emerald-300">{UI_LANGUAGES.find(l => l.code === (detectedLang ?? lang))?.native ?? 'English'}</span>
+        </span>
+        <span className="text-[11px] text-slate-500">{autoDetect ? 'Auto voice detection on' : 'Set language in Settings'}</span>
       </div>
 
       {/* Voice Orb & Live Acoustic Analyzer */}
@@ -305,21 +280,19 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
             {isListening ? (
               <>
                 <MicOff className="w-7 h-7" />
-                <span className="text-[11px]">Stop</span>
+                <span className="text-[11px]">{t('patient.stop')}</span>
               </>
             ) : (
               <>
                 <Mic className="w-7 h-7" />
-                <span className="text-[11px]">Tap to Speak</span>
+                <span className="text-[11px]">{t('patient.tapSpeak')}</span>
               </>
             )}
           </button>
         </div>
 
         <p className="text-xs text-slate-400 text-center mt-1">
-          {isListening
-            ? `Listening in ${dialectCfg.label} (${dialectCfg.nativeName}) — analyzing speech & acoustic distress...`
-            : `Speak naturally in ${dialectCfg.nativeName}. No reading or menus required.`}
+          {isListening ? t('patient.listening') : t('patient.speakNaturally')}
         </p>
 
         {/* Live Waveform */}
@@ -342,7 +315,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
         {/* Acoustic Biomarkers */}
         <div className="w-full grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-800/80 text-center">
           <div className="bg-slate-900/80 rounded-lg p-2">
-            <div className="text-[10px] text-slate-400">Breathlessness</div>
+            <div className="text-[10px] text-slate-400">{t('patient.breath')}</div>
             <div
               className={`text-sm font-bold ${
                 acousticMetrics.breathlessnessScore > 55
@@ -354,7 +327,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
             </div>
           </div>
           <div className="bg-slate-900/80 rounded-lg p-2">
-            <div className="text-[10px] text-slate-400">Cough Bursts</div>
+            <div className="text-[10px] text-slate-400">{t('patient.cough')}</div>
             <div
               className={`text-sm font-bold ${
                 acousticMetrics.coughBurstCount >= 2
@@ -366,7 +339,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
             </div>
           </div>
           <div className="bg-slate-900/80 rounded-lg p-2">
-            <div className="text-[10px] text-slate-400">Vocal Strain</div>
+            <div className="text-[10px] text-slate-400">{t('patient.strain')}</div>
             <div
               className={`text-sm font-bold ${
                 acousticMetrics.vocalStrain > 60 ? 'text-rose-400' : 'text-slate-200'
@@ -385,7 +358,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
       {/* Transcript / Fallback Input */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-          <span>Captured Vernacular Speech / Custom Input</span>
+          <span>{t('patient.captured')}</span>
           <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
             <input
               value={patientName}
@@ -413,7 +386,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
               setTranscript(e.target.value);
               setCustomText(e.target.value);
             }}
-            placeholder={`Speak or type symptoms in ${dialectCfg.label} or English...`}
+            placeholder={t('patient.placeholder')}
             className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
           />
           <button
@@ -422,7 +395,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
             className="px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-xs flex flex-col items-center justify-center gap-1 transition"
           >
             <Send className="w-4 h-4" />
-            Triage
+            {t('patient.triage')}
           </button>
         </div>
       </div>
@@ -457,12 +430,12 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
                       : 'text-emerald-300'
                 }`}
               >
-                {latestPatientReport.triageLevel} PRIORITY
+                {latestPatientReport.triageLevel} {t('patient.priority')}
               </span>
             </div>
 
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/90 border border-slate-700 text-slate-200">
-              Clinic Status:{' '}
+              {t('patient.clinicStatus')}{' '}
               <span className="uppercase text-emerald-400">
                 {latestPatientReport.status}
               </span>
@@ -474,7 +447,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-300">
                 <Volume2 className="w-4 h-4" />
-                Spoken Audio Guidance ({latestPatientReport.dialectLabel})
+                {t('patient.guidance')}
               </div>
               <button
                 onClick={() =>
@@ -489,11 +462,11 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
               >
                 {isSpeaking ? (
                   <>
-                    <Square className="w-3 h-3" /> Stop Audio
+                    <Square className="w-3 h-3" /> {t('patient.stopAudio')}
                   </>
                 ) : (
                   <>
-                    <Play className="w-3 h-3" /> Play Voice
+                    <Play className="w-3 h-3" /> {t('patient.play')}
                   </>
                 )}
               </button>
@@ -524,14 +497,14 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
             <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
               <div className="text-slate-400 flex items-center gap-1 font-medium">
                 <PhoneCall className="w-3.5 h-3.5 text-emerald-400" />
-                Routed To
+                {t('patient.routedTo')}
               </div>
               <div className="text-slate-100 font-semibold mt-0.5">
                 {latestPatientReport.routingTarget}
               </div>
               {latestPatientReport.etaMinutes > 0 && (
                 <div className="text-emerald-400 text-[11px] mt-0.5">
-                  ETA: ~{latestPatientReport.etaMinutes} mins • Pre-synced
+                  {t('patient.eta')}: ~{latestPatientReport.etaMinutes} {t('patient.mins')} • {t('patient.presynced')}
                 </div>
               )}
             </div>
@@ -540,7 +513,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
               <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
                 <div className="text-slate-400 flex items-center gap-1 font-medium">
                   <MapPin className="w-3.5 h-3.5 text-rose-400" />
-                  Live GPS Transmitted
+                  {t('patient.gps')}
                 </div>
                 <div className="text-slate-100 font-semibold mt-0.5 truncate">
                   {latestPatientReport.gpsLocation.address}
@@ -555,7 +528,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
             <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
               <div className="text-slate-400 flex items-center gap-1 font-medium">
                 <Clock className="w-3.5 h-3.5 text-sky-400" />
-                Automated Follow-Up
+                {t('patient.followup')}
               </div>
               <div className="text-slate-100 font-semibold mt-0.5">
                 {latestPatientReport.followUp.scheduledAt}
@@ -568,13 +541,13 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
 
           {latestPatientReport.responderNote && (
             <div className="bg-emerald-500/15 border border-emerald-500/30 rounded-xl px-3 py-2 text-xs text-emerald-200">
-              <span className="font-semibold">Clinic Update:</span>{' '}
+              <span className="font-semibold">{t('patient.clinicUpdate')}</span>{' '}
               {latestPatientReport.responderNote}
             </div>
           )}
 
           <p className="text-[10px] text-slate-400 text-center">
-            Clinical Disclaimer: Automated triage &amp; urgency stratification only. Does not constitute a formal medical diagnosis.
+            {t('patient.disclaimer')}
           </p>
         </div>
       )}
