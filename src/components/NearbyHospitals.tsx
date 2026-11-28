@@ -1,0 +1,605 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  BedDouble,
+  Building2,
+  CheckCircle2,
+  Clock,
+  Crosshair,
+  Languages,
+  LocateFixed,
+  MapPin,
+  Navigation,
+  Phone,
+  Search,
+  Siren,
+  Star,
+  Trees,
+} from 'lucide-react';
+import { CONTEXT_ANCHORS, FACILITIES, haversineKm } from '../data/facilities';
+import type { ContextMode, Facility, FacilityType } from '../types';
+
+interface NearbyHospitalsProps {
+  onRoute: (facility: Facility, distanceKm: number, etaMin: number) => void;
+}
+
+type TypeFilter = 'all' | 'emergency' | 'primary' | 'hospital' | 'ems';
+
+const TYPE_STYLES: Record<FacilityType, { dot: string; chip: string }> = {
+  'Sub-Centre': { dot: '#94a3b8', chip: 'bg-slate-500/15 text-slate-300 border-slate-500/30' },
+  PHC: { dot: '#34d399', chip: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+  CHC: { dot: '#38bdf8', chip: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+  'District Hospital': { dot: '#f87171', chip: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
+  'Specialty Hospital': { dot: '#c084fc', chip: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
+  'Urgent Care': { dot: '#fbbf24', chip: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+  'EMS Station': { dot: '#fb7185', chip: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
+};
+
+export function NearbyHospitals({ onRoute }: NearbyHospitalsProps) {
+  const [contextMode, setContextMode] = useState<ContextMode>('rural');
+  const [gpsLocked, setGpsLocked] = useState(false);
+  const [patientPos, setPatientPos] = useState<{ lat: number; lng: number }>({
+    lat: CONTEXT_ANCHORS.rural.lat,
+    lng: CONTEXT_ANCHORS.rural.lng,
+  });
+  const [query, setQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [sortBy, setSortBy] = useState<'distance' | 'capability'>('distance');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [routedId, setRoutedId] = useState<string | null>(null);
+
+  const facilities = useMemo(
+    () =>
+      FACILITIES.filter((f) => f.context === contextMode)
+        .map((f) => {
+          const distanceKm = haversineKm(patientPos, f);
+          const etaMin = Math.max(3, Math.round((distanceKm / 32) * 60 + 3));
+          return { ...f, distanceKm, etaMin };
+        })
+        .filter((f) => {
+          if (typeFilter === 'emergency') return f.open24x7;
+          if (typeFilter === 'primary') return f.type === 'PHC' || f.type === 'CHC' || f.type === 'Sub-Centre';
+          if (typeFilter === 'hospital') return f.type === 'District Hospital' || f.type === 'Specialty Hospital' || f.type === 'Urgent Care';
+          if (typeFilter === 'ems') return f.type === 'EMS Station';
+          return true;
+        })
+        .filter((f) => {
+          const q = query.trim().toLowerCase();
+          if (!q) return true;
+          return (
+            f.name.toLowerCase().includes(q) ||
+            f.address.toLowerCase().includes(q) ||
+            f.type.toLowerCase().includes(q) ||
+            f.services.some((s) => s.toLowerCase().includes(q))
+          );
+        })
+        .sort((a, b) =>
+          sortBy === 'distance'
+            ? a.distanceKm - b.distanceKm
+            : b.capability - a.capability || a.distanceKm - b.distanceKm
+        ),
+    [contextMode, patientPos, typeFilter, query, sortBy]
+  );
+
+  const allInContext = useMemo(
+    () =>
+      FACILITIES.filter((f) => f.context === contextMode).map((f) => ({
+        ...f,
+        distanceKm: haversineKm(patientPos, f),
+      })),
+    [contextMode, patientPos]
+  );
+
+  const nearest = [...allInContext].sort((a, b) => a.distanceKm - b.distanceKm)[0];
+  const within10 = allInContext.filter((f) => f.distanceKm <= 10).length;
+  const open24x7 = allInContext.filter((f) => f.open24x7).length;
+  const icuBeds = allInContext.reduce((sum, f) => sum + f.icuBeds, 0);
+
+  const selected = facilities.find((f) => f.id === selectedId) ?? facilities[0] ?? null;
+
+  const lockGps = () => {
+    const anchor = CONTEXT_ANCHORS[contextMode];
+    setPatientPos({
+      lat: anchor.lat + (Math.random() - 0.5) * 0.004,
+      lng: anchor.lng + (Math.random() - 0.5) * 0.004,
+    });
+    setGpsLocked(true);
+  };
+
+  const switchContext = (mode: ContextMode) => {
+    setContextMode(mode);
+    setPatientPos({ lat: CONTEXT_ANCHORS[mode].lat, lng: CONTEXT_ANCHORS[mode].lng });
+    setGpsLocked(false);
+    setSelectedId(null);
+    setRoutedId(null);
+  };
+
+  const handleRoute = (f: Facility & { distanceKm: number; etaMin: number }) => {
+    setRoutedId(f.id);
+    onRoute(f, f.distanceKm, f.etaMin);
+  };
+
+  // ---- Map projection ----
+  const mapW = 420;
+  const mapH = 300;
+  const pad = 34;
+  const points = [...allInContext, { lat: patientPos.lat, lng: patientPos.lng }];
+  const minLat = Math.min(...points.map((p) => p.lat));
+  const maxLat = Math.max(...points.map((p) => p.lat));
+  const minLng = Math.min(...points.map((p) => p.lng));
+  const maxLng = Math.max(...points.map((p) => p.lng));
+  const spanLat = Math.max(maxLat - minLat, 0.001);
+  const spanLng = Math.max(maxLng - minLng, 0.001);
+  const project = (lat: number, lng: number) => ({
+    x: pad + ((lng - minLng) / spanLng) * (mapW - pad * 2),
+    y: pad + ((maxLat - lat) / spanLat) * (mapH - pad * 2),
+  });
+  const patientXY = project(patientPos.lat, patientPos.lng);
+
+  return (
+    <div className="flex flex-col gap-4 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-2xl">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <MapPin className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-white leading-tight">
+              Nearby Hospitals &amp; Health Centres
+            </h2>
+            <p className="text-xs text-slate-400">
+              Live care network around the patient — distance, capability &amp; one-tap routing
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+          <button
+            onClick={() => switchContext('rural')}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+              contextMode === 'rural'
+                ? 'bg-emerald-600 text-white shadow'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Trees className="w-3.5 h-3.5" />
+            Rural Network
+          </button>
+          <button
+            onClick={() => switchContext('urban')}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+              contextMode === 'urban'
+                ? 'bg-sky-600 text-white shadow'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            Urban Network
+          </button>
+        </div>
+      </div>
+
+      {/* Location bar + stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="col-span-2 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs text-slate-300 min-w-0">
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  gpsLocked ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
+                }`}
+              />
+              <span className="truncate">
+                {gpsLocked ? 'GPS locked (±12 m) • ' : 'Approx. location • '}
+                {CONTEXT_ANCHORS[contextMode].label}
+              </span>
+            </div>
+            <button
+              onClick={lockGps}
+              className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold transition"
+            >
+              <LocateFixed className="w-3 h-3" />
+              {gpsLocked ? 'Refresh' : 'Use My Location'}
+            </button>
+          </div>
+          <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
+            {patientPos.lat.toFixed(4)}, {patientPos.lng.toFixed(4)}
+          </div>
+        </div>
+
+        <div className="bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
+          <div className="text-[10px] text-slate-400">Nearest facility</div>
+          <div className="text-sm font-bold text-emerald-400">
+            {nearest ? `${nearest.distanceKm.toFixed(1)} km` : '—'}
+          </div>
+          <div className="text-[10px] text-slate-500 truncate">{nearest?.name}</div>
+        </div>
+
+        <div className="bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
+          <div className="text-[10px] text-slate-400">Network snapshot</div>
+          <div className="text-sm font-bold text-sky-400">
+            {within10} within 10 km
+          </div>
+          <div className="text-[10px] text-slate-500">
+            {open24x7} open 24×7 • {icuBeds} ICU beds
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Map */}
+        <div className="lg:col-span-5 space-y-2">
+          <div className="relative bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden">
+            <svg
+              viewBox={`0 0 ${mapW} ${mapH}`}
+              className="w-full h-auto block"
+              role="img"
+              aria-label="Map of nearby health facilities"
+            >
+              <defs>
+                <radialGradient id="mapGlow" cx="50%" cy="50%" r="60%">
+                  <stop offset="0%" stopColor="#0f172a" />
+                  <stop offset="100%" stopColor="#020617" />
+                </radialGradient>
+              </defs>
+              <rect width={mapW} height={mapH} fill="url(#mapGlow)" />
+
+              {/* Grid */}
+              {Array.from({ length: 9 }).map((_, i) => (
+                <line
+                  key={`v${i}`}
+                  x1={(mapW / 9) * i}
+                  y1={0}
+                  x2={(mapW / 9) * i}
+                  y2={mapH}
+                  stroke="#1e293b"
+                  strokeWidth="0.6"
+                />
+              ))}
+              {Array.from({ length: 7 }).map((_, i) => (
+                <line
+                  key={`h${i}`}
+                  x1={0}
+                  y1={(mapH / 7) * i}
+                  x2={mapW}
+                  y2={(mapH / 7) * i}
+                  stroke="#1e293b"
+                  strokeWidth="0.6"
+                />
+              ))}
+
+              {/* Roads */}
+              <path
+                d={`M 0 ${mapH * 0.72} C ${mapW * 0.3} ${mapH * 0.6}, ${mapW * 0.55} ${mapH * 0.82}, ${mapW} ${mapH * 0.55}`}
+                fill="none"
+                stroke="#334155"
+                strokeWidth="5"
+                strokeLinecap="round"
+              />
+              <path
+                d={`M ${mapW * 0.42} 0 C ${mapW * 0.46} ${mapH * 0.35}, ${mapW * 0.3} ${mapH * 0.65}, ${mapW * 0.5} ${mapH}`}
+                fill="none"
+                stroke="#293548"
+                strokeWidth="4"
+                strokeLinecap="round"
+              />
+              <path
+                d={`M ${patientXY.x} ${patientXY.y} L ${selected ? project(selected.lat, selected.lng).x : patientXY.x} ${selected ? project(selected.lat, selected.lng).y : patientXY.y}`}
+                stroke="#34d399"
+                strokeWidth="1.6"
+                strokeDasharray="5 4"
+              />
+
+              {/* Patient marker */}
+              <circle cx={patientXY.x} cy={patientXY.y} r="16" fill="#34d399" opacity="0.15" />
+              <circle cx={patientXY.x} cy={patientXY.y} r="9" fill="#34d399" opacity="0.25" />
+              <circle cx={patientXY.x} cy={patientXY.y} r="5" fill="#34d399" stroke="#022c22" strokeWidth="2" />
+              <text
+                x={patientXY.x}
+                y={patientXY.y - 14}
+                textAnchor="middle"
+                fill="#6ee7b7"
+                fontSize="8"
+                fontWeight="700"
+              >
+                YOU
+              </text>
+
+              {/* Facility pins */}
+              {allInContext.map((f) => {
+                const p = project(f.lat, f.lng);
+                const style = TYPE_STYLES[f.type];
+                const isSelected = selected?.id === f.id;
+                return (
+                  <g
+                    key={f.id}
+                    onClick={() => setSelectedId(f.id)}
+                    className="cursor-pointer"
+                  >
+                    {isSelected && (
+                      <circle cx={p.x} cy={p.y} r="15" fill={style.dot} opacity="0.22" />
+                    )}
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r={isSelected ? 8 : 6}
+                      fill={style.dot}
+                      stroke="#020617"
+                      strokeWidth="2"
+                    />
+                    <text
+                      x={p.x}
+                      y={p.y + 3}
+                      textAnchor="middle"
+                      fill="#020617"
+                      fontSize="7"
+                      fontWeight="800"
+                    >
+                      {f.type === 'EMS Station' ? '+' : f.type === 'PHC' ? 'P' : 'H'}
+                    </text>
+                    {isSelected && (
+                      <text
+                        x={p.x}
+                        y={p.y + 21}
+                        textAnchor="middle"
+                        fill="#e2e8f0"
+                        fontSize="7.5"
+                        fontWeight="600"
+                      >
+                        {f.distanceKm.toFixed(1)} km
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+
+            <div className="absolute top-2 left-2 flex flex-wrap gap-1 max-w-[70%]">
+              {(['PHC', 'CHC', 'District Hospital', 'EMS Station'] as FacilityType[]).map((t) => (
+                <span
+                  key={t}
+                  className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950/85 border border-slate-800 text-[9px] text-slate-300"
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{ backgroundColor: TYPE_STYLES[t].dot }}
+                  />
+                  {t}
+                </span>
+              ))}
+            </div>
+            <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-slate-950/85 border border-slate-800 text-[9px] text-slate-500">
+              Demo map • tap a pin
+            </div>
+          </div>
+
+          {/* Selected facility quick card */}
+          {selected && (
+            <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-sm font-bold text-white leading-tight">
+                    {selected.name}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    {selected.type} • {selected.address}
+                  </div>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold shrink-0 ${TYPE_STYLES[selected.type].chip}`}>
+                  {selected.distanceKm.toFixed(1)} km
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-300">
+                <span className="flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-sky-400" /> ~{selected.etaMin} min
+                </span>
+                <span className="flex items-center gap-1">
+                  <BedDouble className="w-3 h-3 text-emerald-400" /> {selected.beds} beds
+                  {selected.icuBeds > 0 && ` • ${selected.icuBeds} ICU`}
+                </span>
+                <span className="flex items-center gap-1">
+                  <Siren className="w-3 h-3 text-rose-400" />
+                  {selected.open24x7 ? '24×7' : 'Day OPD'}
+                </span>
+                <span className="flex items-center gap-1">
+                  <Languages className="w-3 h-3 text-purple-400" />
+                  {selected.languages.slice(0, 2).join(', ')}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                {selected.services.slice(0, 4).map((s) => (
+                  <span
+                    key={s}
+                    className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] text-slate-300"
+                  >
+                    {s}
+                  </span>
+                ))}
+              </div>
+
+              <div className="flex gap-2 pt-0.5">
+                <button
+                  onClick={() => handleRoute(selected)}
+                  className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    routedId === selected.id
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                      : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                  }`}
+                >
+                  {routedId === selected.id ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Routed &amp; Alerted
+                    </>
+                  ) : (
+                    <>
+                      <Navigation className="w-3.5 h-3.5" /> Route Patient Here
+                    </>
+                  )}
+                </button>
+                <a
+                  href={`tel:${selected.phone.replace(/[^0-9+]/g, '')}`}
+                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition"
+                >
+                  <Phone className="w-3.5 h-3.5" /> Call
+                </a>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Facility list */}
+        <div className="lg:col-span-7 space-y-2">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search hospital, service or area (e.g. ICU, X-Ray)"
+                aria-label="Search nearby facilities"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'distance' | 'capability')}
+                aria-label="Sort facilities"
+                className="bg-slate-950 border border-slate-800 rounded-xl px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+              >
+                <option value="distance">Nearest first</option>
+                <option value="capability">Highest capability</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ['all', 'All'],
+                ['emergency', '24×7 Emergency'],
+                ['primary', 'PHC / CHC'],
+                ['hospital', 'Hospitals'],
+                ['ems', 'Ambulance'],
+              ] as [TypeFilter, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setTypeFilter(key)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${
+                  typeFilter === key
+                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-2 max-h-[430px] overflow-y-auto pr-1">
+            {facilities.map((f) => {
+              const isSelected = selected?.id === f.id;
+              return (
+                <button
+                  key={f.id}
+                  onClick={() => setSelectedId(f.id)}
+                  className={`w-full text-left p-3 rounded-xl border transition ${
+                    isSelected
+                      ? 'bg-slate-800/90 border-emerald-500/50'
+                      : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-bold text-white truncate">{f.name}</span>
+                        {f.open24x7 && (
+                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[9px] font-bold">
+                            24×7
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
+                        <MapPin className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{f.address}</span>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-sm font-bold text-emerald-400">
+                        {f.distanceKm.toFixed(1)} km
+                      </div>
+                      <div className="text-[10px] text-slate-500">~{f.etaMin} min</div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[10px]">
+                    <span className={`px-1.5 py-0.5 rounded border font-semibold ${TYPE_STYLES[f.type].chip}`}>
+                      {f.type}
+                    </span>
+                    <span className="flex items-center gap-1 text-slate-400">
+                      <BedDouble className="w-3 h-3" /> {f.beds} beds
+                      {f.icuBeds > 0 && ` • ${f.icuBeds} ICU`}
+                    </span>
+                    <span className="flex items-center gap-1 text-slate-400">
+                      <Star className="w-3 h-3 text-amber-400" />
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <span
+                          key={i}
+                          className={`w-1 h-1 rounded-full ${
+                            i < f.capability ? 'bg-amber-400' : 'bg-slate-700'
+                          }`}
+                        />
+                      ))}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {f.services.slice(0, 3).map((s) => (
+                      <span
+                        key={s}
+                        className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] text-slate-400"
+                      >
+                        {s}
+                      </span>
+                    ))}
+                    {f.services.length > 3 && (
+                      <span className="text-[10px] text-slate-500 self-center">
+                        +{f.services.length - 3} more
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-800/70">
+                    <span className="text-[10px] text-slate-500 flex items-center gap-1">
+                      <Languages className="w-3 h-3" /> {f.languages.join(' • ')}
+                    </span>
+                    <span className="text-[10px] font-semibold text-emerald-400 flex items-center gap-1">
+                      View details <ArrowRight className="w-3 h-3" />
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+
+            {facilities.length === 0 && (
+              <div className="text-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl p-8">
+                No facility matches this search or filter. Try clearing the search.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+        <Crosshair className="w-3.5 h-3.5 text-slate-400" />
+        <span>
+          Demo care network with simulated GPS. Routing pushes the patient&apos;s pre-arrival triage summary to the selected facility.
+        </span>
+      </div>
+    </div>
+  );
+}
