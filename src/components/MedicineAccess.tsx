@@ -50,34 +50,69 @@ export function MedicineAccess({
   const [deliveryMode, setDeliveryMode] = useState<'Pickup' | 'Home Delivery'>('Pickup');
   const [livePharmacies, setLivePharmacies] = useState<LivePlace[]>([]);
   const [loc, setLoc] = useState<{ lat: number; lng: number } | null>(patientPos);
+  const [locStatus, setLocStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [locError, setLocError] = useState<string | null>(null);
 
   useEffect(() => { if (patientPos) setLoc(patientPos); }, [patientPos]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      let p = patientPos;
+      let p = loc;
       if (!p) {
-        try { const gp = await getCurrentPosition(); p = { lat: gp.coords.latitude, lng: gp.coords.longitude }; if (!cancelled) { setLoc(p); onLocationChange?.(p); } } catch { /* ignore */ }
+        setLocStatus('loading');
+        try {
+          const gp = await getCurrentPosition();
+          p = { lat: gp.coords.latitude, lng: gp.coords.longitude };
+          if (!cancelled) { setLoc(p); onLocationChange?.(p); }
+        } catch (e) {
+          if (!cancelled) {
+            setLocStatus('error');
+            setLocError(e instanceof GeolocationPositionError && e.code === e.PERMISSION_DENIED
+              ? 'Location permission denied. Allow GPS to see nearby medical stores.'
+              : 'Could not get your location. Showing sample stores; allow GPS for accurate distances.');
+          }
+          return;
+        }
       }
-      if (!p) return;
+      if (!p || cancelled) return;
+      setLocStatus('loading');
+      setLocError(null);
       try {
-        const places = await fetchNearbyPlaces(p.lat, p.lng, 8000);
-        if (!cancelled) setLivePharmacies(places.filter((x) => x.category === 'pharmacy'));
-      } catch { /* fallback to demo */ }
+        const places = await fetchNearbyPlaces(p.lat, p.lng, 12000);
+        if (!cancelled) {
+          setLivePharmacies(places.filter((x) => x.category === 'pharmacy'));
+          setLocStatus('ready');
+        }
+      } catch {
+        if (!cancelled) {
+          setLocStatus('error');
+          setLocError('Could not load nearby medical stores from live map data. Check connection and retry.');
+        }
+      }
     })();
     return () => { cancelled = true; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loc?.lat, loc?.lng, onLocationChange]);
 
   const pharmacies = useMemo(() => {
-    const base = (livePharmacies.length ? livePharmacies.map((f) => ({
+    const hasRealLoc = !!loc;
+    const live = livePharmacies.map((f) => ({
       id: f.id, name: f.name, type: f.type as Facility['type'], category: 'pharmacy' as const, context: contextMode,
       lat: f.lat, lng: f.lng, address: f.address, phone: f.phone || '—', beds: 0, icuBeds: 0, open24x7: f.open24x7,
       capability: f.capability, services: f.services, languages: f.languages.length ? f.languages : ['Local'], hasDelivery: f.hasDelivery,
-    })) : facilities.filter((f) => f.context === contextMode && f.category === 'pharmacy'))
-      .map((f) => ({ ...f, distanceKm: loc ? haversineKm(loc, f) : 0 }));
-    return base.sort((a, b) => a.distanceKm - b.distanceKm);
+    }));
+    // If we have a real GPS location, prefer live nearby pharmacies; avoid far demo fallback.
+    const base = hasRealLoc ? live : facilities.filter((f) => f.context === contextMode && f.category === 'pharmacy');
+    return base
+      .map((f) => ({ ...f, distanceKm: loc ? haversineKm(loc, f) : 0 }))
+      .sort((a, b) => a.distanceKm - b.distanceKm);
   }, [facilities, livePharmacies, loc, contextMode]);
+
+  useEffect(() => {
+    if (!pharmacies.length) return;
+    if (selectedPharmacyId && pharmacies.some((p) => p.id === selectedPharmacyId)) return;
+    setSelectedPharmacyId(pharmacies[0].id);
+  }, [pharmacies, selectedPharmacyId]);
 
   const selectedPharmacy =
     pharmacies.find((p) => p.id === selectedPharmacyId) ?? pharmacies[0] ?? null;
@@ -283,9 +318,14 @@ export function MedicineAccess({
         {/* Cart / Pharmacy / Orders */}
         <div className="lg:col-span-5 space-y-3">
           <div className="ds-subpanel p-3 space-y-2">
-            <div className="text-xs font-semibold text-[var(--color-text-muted)] flex items-center gap-1.5">
-              <Store className="w-3.5 h-3.5 text-[var(--color-violet)]" /> {t('med.selectPharmacy')}
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-[var(--color-text-muted)] flex items-center gap-1.5">
+                <Store className="w-3.5 h-3.5 text-[var(--color-violet)]" /> {t('med.selectPharmacy')}
+              </div>
+              {loc && <div className="text-[10px] text-[var(--color-text-subtle)]">From your GPS</div>}
             </div>
+            {locStatus === 'loading' && <div className="text-[11px] text-[var(--color-text-muted)]">Finding nearby medical stores…</div>}
+            {locError && <div className="text-[11px] text-[var(--color-urgent)]">{locError}</div>}
             <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
               {pharmacies.map((p) => (
                 <button
@@ -311,7 +351,9 @@ export function MedicineAccess({
                 </button>
               ))}
               {pharmacies.length === 0 && (
-                <div className="text-[11px] text-[var(--color-text-subtle)]">No pharmacy in this context.</div>
+                <div className="text-[11px] text-[var(--color-text-subtle)]">
+                  {loc ? 'No nearby medical stores found in live map data. Try refresh/location permission or check again.' : 'Allow GPS to find nearby medical stores.'}
+                </div>
               )}
             </div>
 
@@ -377,7 +419,7 @@ export function MedicineAccess({
                 {deliveryMode === 'Home Delivery'
                   ? Math.max(15, Math.round((selectedPharmacy.distanceKm / 20) * 60 + 15))
                   : Math.max(5, Math.round((selectedPharmacy.distanceKm / 25) * 60 + 5))}{' '}
-                min • {selectedPharmacy.distanceKm.toFixed(1)} km from home
+                min • {selectedPharmacy.distanceKm.toFixed(1)} km from your location
               </div>
             )}
           </div>
