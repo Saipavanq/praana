@@ -1,0 +1,184 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PATIENT
+  CLINICIAN
+  ADMIN
+}
+
+enum ContextMode {
+  RURAL
+  URBAN
+}
+
+enum TriageLevel {
+  CRITICAL
+  URGENT
+  ROUTINE
+}
+
+enum CaseStatus {
+  INCOMING
+  ACKNOWLEDGED
+  DISPATCHED
+  RESOLVED
+}
+
+enum FacilityCategory {
+  HOSPITAL
+  CLINIC
+  PHARMACY
+  EMS
+}
+
+enum OrderStatus {
+  REQUESTED
+  CONFIRMED
+  OUT_FOR_DELIVERY
+  READY_FOR_PICKUP
+}
+
+enum DeliveryMode {
+  PICKUP
+  HOME_DELIVERY
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String
+  passwordHash String
+  role         Role          @default(PATIENT)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  reports      TriageReport[] @relation("PatientReports")
+  orders       MedicineOrder[]
+}
+
+model Facility {
+  id          String           @id
+  name        String
+  type        String
+  category    FacilityCategory
+  context     ContextMode
+  lat         Float
+  lng         Float
+  address     String
+  phone       String
+  beds        Int              @default(0)
+  icuBeds     Int              @default(0)
+  open24x7    Boolean          @default(false)
+  capability  Int              @default(1)
+  services    String[]
+  languages   String[]
+  hasDelivery Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  orders      MedicineOrder[]
+
+  @@index([category, context])
+  @@index([lat, lng])
+}
+
+model Medicine {
+  id                   String             @id
+  name                 String
+  genericName          String
+  category             String
+  form                 String
+  strength             String
+  requiresPrescription Boolean            @default(false)
+  inStock              Boolean            @default(true)
+  priceInr             Int
+  description          String
+  usage                String
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  orderItems           MedicineOrderItem[]
+
+  @@index([category])
+  @@index([name])
+}
+
+model TriageReport {
+  id                    String      @id @default(cuid())
+  patientId             String?
+  patient               User?       @relation("PatientReports", fields: [patientId], references: [id], onDelete: SetNull)
+  patientName           String
+  age                   Int
+  dialect               String
+  contextMode           ContextMode
+  rawTranscript         String
+  englishTranslation    String
+  symptoms              Json
+  acousticMetrics       Json
+  triageLevel           TriageLevel
+  riskScore             Int
+  triageRationale       String
+  routingTarget         String
+  etaMinutes            Int
+  smsMessage            String
+  gpsLocation           Json?
+  spokenGuidanceNative  String
+  spokenGuidanceEnglish String
+  guidanceSteps         String[]
+  followUp              Json
+  status                CaseStatus  @default(INCOMING)
+  responderNote         String?
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([triageLevel, status, createdAt])
+  @@index([patientId])
+}
+
+model MedicineOrder {
+  id           String              @id @default(cuid())
+  patientId    String?
+  patient      User?               @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  patientName  String
+  facilityId   String
+  facility     Facility            @relation(fields: [facilityId], references: [id], onDelete: Restrict)
+  status       OrderStatus         @default(REQUESTED)
+  deliveryMode DeliveryMode
+  etaMin       Int
+  totalInr     Int
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  items        MedicineOrderItem[]
+
+  @@index([patientId, createdAt])
+  @@index([facilityId])
+}
+
+model MedicineOrderItem {
+  id           String        @id @default(cuid())
+  orderId      String
+  order        MedicineOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  medicineId   String
+  medicine     Medicine      @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  medicineName String
+  quantity     Int
+  priceInr     Int
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
+}

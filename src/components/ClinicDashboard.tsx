@@ -21,11 +21,7 @@ interface ClinicDashboardProps {
   onUpdateStatus: (id: string, status: CaseStatus, note?: string) => void;
 }
 
-export function ClinicDashboard({
-  reports,
-  smsLogs,
-  onUpdateStatus,
-}: ClinicDashboardProps) {
+export function ClinicDashboard({ reports, smsLogs, onUpdateStatus }: ClinicDashboardProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { t } = useLanguage();
   const newestId = reports[0]?.id;
@@ -40,280 +36,149 @@ export function ClinicDashboard({
     return order[a.triageLevel] - order[b.triageLevel];
   });
 
-  const activeReport =
-    sortedReports.find((r) => r.id === selectedId) ?? sortedReports[0] ?? null;
-
+  const activeReport = sortedReports.find((r) => r.id === selectedId) ?? sortedReports[0] ?? null;
   const criticalCount = reports.filter((r) => r.triageLevel === 'CRITICAL').length;
   const urgentCount = reports.filter((r) => r.triageLevel === 'URGENT').length;
 
+  const levelStyles = (level: string) => {
+    if (level === 'CRITICAL') return 'bg-[var(--color-critical-soft)] text-[var(--color-critical)] border-[var(--color-border)]';
+    if (level === 'URGENT') return 'bg-[var(--color-urgent-soft)] text-[var(--color-urgent)] border-[var(--color-border)]';
+    return 'bg-[var(--color-routine-soft)] text-[var(--color-routine)] border-[var(--color-border)]';
+  };
+
   return (
-    <div className="flex flex-col gap-4 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-2xl">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+    <section aria-label={t('nav.clinic')} className="ds-panel flex flex-col gap-5 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--color-border)] pb-4">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-[var(--color-info-soft)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-info)]">
             <Hospital className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-white leading-tight">
-              {t('nav.clinic')}
-            </h2>
-            <p className="text-xs text-slate-400">
-              {t('pipeline.routingD')}
-            </p>
+            <h2 className="font-display text-xl font-semibold text-[var(--color-text)] leading-tight tracking-tight">{t('nav.clinic')}</h2>
+            <p className="text-sm text-[var(--color-text-muted)]">{t('pipeline.routingD')}</p>
           </div>
         </div>
-
         <div className="flex items-center gap-2">
-          <span className="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-semibold">
-            {criticalCount} Critical
-          </span>
-          <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-            {urgentCount} Urgent
-          </span>
+          <span className="px-3 py-1.5 rounded-lg bg-[var(--color-critical-soft)] border border-[var(--color-border)] text-[var(--color-critical)] text-xs font-semibold">{criticalCount} Critical</span>
+          <span className="px-3 py-1.5 rounded-lg bg-[var(--color-urgent-soft)] border border-[var(--color-border)] text-[var(--color-urgent)] text-xs font-semibold">{urgentCount} Urgent</span>
         </div>
       </div>
 
-      {/* Incoming Triage Queue */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-5 space-y-2">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Incoming Pre-Arrival Queue ({sortedReports.length})
-          </div>
-          <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+          <div className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">Incoming pre-arrival queue ({sortedReports.length})</div>
+          <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
             {sortedReports.map((r) => {
               const isSelected = activeReport?.id === r.id;
               return (
                 <button
                   key={r.id}
                   onClick={() => setSelectedId(r.id)}
-                  className={`w-full text-left p-3 rounded-xl border transition ${
-                    isSelected
-                      ? 'bg-slate-800/90 border-sky-500/60 shadow-lg'
-                      : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
-                  }`}
+                  className={`w-full text-left p-3.5 rounded-xl border transition ${isSelected ? 'bg-[var(--color-primary-soft)] border-[var(--color-primary)]/25' : 'bg-white border-[var(--color-border)] hover:bg-[var(--color-surface-soft)]'}`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white truncate">
-                      {r.patientName}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        r.triageLevel === 'CRITICAL'
-                          ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                          : r.triageLevel === 'URGENT'
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                            : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                      }`}
-                    >
-                      {r.triageLevel} • {r.riskScore}
-                    </span>
+                    <span className="text-sm font-semibold text-[var(--color-text)] truncate">{r.patientName}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${levelStyles(r.triageLevel)}`}>{r.triageLevel} • {r.riskScore}</span>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 mt-1">
-                    <span>
-                      {r.dialectLabel} • {r.contextMode.toUpperCase()}
-                    </span>
+                  <div className="flex items-center justify-between text-xs text-[var(--color-text-muted)] mt-1">
+                    <span>{r.dialectLabel} • {r.contextMode.toUpperCase()}</span>
                     <span>{r.timestamp}</span>
                   </div>
-                  <div className="text-[11px] text-slate-300 mt-1.5 line-clamp-1">
-                    {r.symptoms.map((s) => s.label).join(', ')}
-                  </div>
+                  <div className="text-xs text-[var(--color-text-muted)] mt-1.5 line-clamp-1">{r.symptoms.map((s) => s.label).join(', ')}</div>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Selected Pre-Arrival Report */}
         <div className="lg:col-span-7">
           {activeReport ? (
-            <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-800 pb-2.5">
+            <div className="ds-subpanel p-4 space-y-4 bg-white">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--color-border)] pb-3">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-white">
-                      {activeReport.patientName} ({activeReport.age}y)
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      #{activeReport.id}
-                    </span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-base font-semibold text-[var(--color-text)]">{activeReport.patientName} ({activeReport.age}y)</span>
+                    <span className="text-xs text-[var(--color-text-subtle)]">#{activeReport.id}</span>
                   </div>
-                  <div className="text-xs text-slate-400 mt-0.5">
-                    Routed to:{' '}
-                    <span className="text-sky-300 font-medium">
-                      {activeReport.routingTarget}
-                    </span>
-                  </div>
+                  <div className="text-sm text-[var(--color-text-muted)] mt-0.5">Routed to: <span className="text-[var(--color-info)] font-medium">{activeReport.routingTarget}</span></div>
                 </div>
-                <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-semibold uppercase text-emerald-400">
-                  {activeReport.status}
-                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-[var(--color-surface-soft)] border border-[var(--color-border)] text-xs font-semibold uppercase text-[var(--color-primary)]">{activeReport.status}</span>
               </div>
 
-              {/* NLP Extracted Symptoms */}
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1">
-                  <Stethoscope className="w-3.5 h-3.5 text-sky-400" />
-                  NLP-Extracted Symptoms &amp; Acoustic Biomarkers
-                </div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-subtle)] mb-2 flex items-center gap-1.5"><Stethoscope className="w-4 h-4 text-[var(--color-info)]" />NLP-extracted symptoms & acoustic biomarkers</div>
                 <div className="flex flex-wrap gap-1.5">
                   {activeReport.symptoms.map((s, i) => (
-                    <span
-                      key={i}
-                      className={`px-2 py-1 rounded-lg text-xs font-medium border ${
-                        s.severity === 'high'
-                          ? 'bg-rose-500/15 border-rose-500/40 text-rose-200'
-                          : s.severity === 'moderate'
-                            ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
-                            : 'bg-slate-800 border-slate-700 text-slate-200'
-                      }`}
-                    >
+                    <span key={i} className={`px-2 py-1 rounded-lg text-xs font-medium border ${s.severity === 'high' ? 'bg-[var(--color-critical-soft)] border-[var(--color-border)] text-[var(--color-critical)]' : s.severity === 'moderate' ? 'bg-[var(--color-urgent-soft)] border-[var(--color-border)] text-[var(--color-urgent)]' : 'bg-[var(--color-surface-soft)] border-[var(--color-border)] text-[var(--color-text-muted)]'}`}>
                       {s.label} ({Math.round(s.confidence * 100)}%)
                     </span>
                   ))}
                   {activeReport.acousticMetrics.cues.map((cue, idx) => (
-                    <span
-                      key={`cue-${idx}`}
-                      className="px-2 py-1 rounded-lg text-xs font-medium bg-indigo-500/15 border border-indigo-500/40 text-indigo-200 flex items-center gap-1"
-                    >
-                      <Volume2 className="w-3 h-3" />
-                      {cue}
-                    </span>
+                    <span key={`cue-${idx}`} className="px-2 py-1 rounded-lg text-xs font-medium bg-[var(--color-violet-soft)] border border-[var(--color-border)] text-[var(--color-violet)] flex items-center gap-1"><Volume2 className="w-3 h-3" />{cue}</span>
                   ))}
                 </div>
               </div>
 
-              {/* Transcript & Translation */}
-              <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 space-y-1 text-xs">
-                <div className="text-slate-400 font-medium">
-                  Patient Voice ({activeReport.dialectLabel}):
-                </div>
-                <div className="text-slate-100">{activeReport.rawTranscript}</div>
-                <div className="text-slate-400 pt-1 border-t border-slate-800/80">
-                  <span className="font-medium text-sky-300">English Summary:</span>{' '}
-                  {activeReport.englishTranslation}
-                </div>
+              <div className="ds-subpanel p-3 space-y-1.5 text-sm">
+                <div className="text-[var(--color-text-muted)] font-medium">Patient voice ({activeReport.dialectLabel}):</div>
+                <div className="text-[var(--color-text)]">{activeReport.rawTranscript}</div>
+                <div className="text-[var(--color-text-muted)] pt-2 border-t border-[var(--color-border)]"><span className="font-medium text-[var(--color-info)]">English summary:</span> {activeReport.englishTranslation}</div>
               </div>
 
-              {/* Triage Rationale */}
-              <div className="text-xs text-slate-300 bg-slate-900/50 border border-slate-800/80 rounded-xl p-2.5">
-                <span className="font-semibold text-white">Triage Engine Rationale: </span>
-                {activeReport.triageRationale}
+              <div className="text-sm text-[var(--color-text-muted)] bg-[var(--color-surface-soft)] border border-[var(--color-border)] rounded-xl p-3">
+                <span className="font-semibold text-[var(--color-text)]">Triage rationale: </span>{activeReport.triageRationale}
               </div>
 
-              {/* Live GPS if Urban / Critical */}
               {activeReport.gpsLocation && (
-                <div className="flex items-center justify-between bg-rose-950/30 border border-rose-500/30 rounded-xl p-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2 bg-[var(--color-critical-soft)] border border-[var(--color-border)] rounded-xl p-3 text-sm">
                   <div className="flex items-center gap-2">
-                    <MapPin className="w-4 h-4 text-rose-400 shrink-0" />
+                    <MapPin className="w-4 h-4 text-[var(--color-critical)] shrink-0" />
                     <div>
-                      <div className="font-semibold text-rose-200">
-                        Live Emergency GPS: {activeReport.gpsLocation.address}
-                      </div>
-                      <div className="text-[11px] text-rose-300/80">
-                        {activeReport.gpsLocation.landmark} • (
-                        {activeReport.gpsLocation.lat.toFixed(4)},{' '}
-                        {activeReport.gpsLocation.lng.toFixed(4)})
-                      </div>
+                      <div className="font-semibold text-[var(--color-text)]">Live GPS: {activeReport.gpsLocation.address}</div>
+                      <div className="text-xs text-[var(--color-text-muted)]">{activeReport.gpsLocation.landmark} • ({activeReport.gpsLocation.lat.toFixed(4)}, {activeReport.gpsLocation.lng.toFixed(4)})</div>
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">
-                    LIVE PIN
-                  </span>
+                  <span className="px-2 py-0.5 rounded bg-white border border-[var(--color-border)] text-[var(--color-critical)] text-[10px] font-bold">LIVE</span>
                 </div>
               )}
 
-              {/* Doctor / Dispatcher Actions */}
               <div className="flex flex-wrap gap-2 pt-1">
-                <button
-                  onClick={() =>
-                    onUpdateStatus(
-                      activeReport.id,
-                      'acknowledged',
-                      'PHC Doctor notified & triage bay prepared for immediate arrival.'
-                    )
-                  }
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition"
-                >
-                  <Activity className="w-3.5 h-3.5" />
-                  Acknowledge &amp; Prepare Bay
-                </button>
-                <button
-                  onClick={() =>
-                    onUpdateStatus(
-                      activeReport.id,
-                      'dispatched',
-                      '108 Emergency Unit dispatched to live GPS coordinates (ETA 6 mins).'
-                    )
-                  }
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition"
-                >
-                  <Ambulance className="w-3.5 h-3.5" />
-                  Dispatch 108 EMS
-                </button>
-                <button
-                  onClick={() =>
-                    onUpdateStatus(
-                      activeReport.id,
-                      'resolved',
-                      'Patient received & stabilized. Automated follow-up active.'
-                    )
-                  }
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
-                >
-                  <CheckCircle className="w-3.5 h-3.5" />
-                  Mark Handled
-                </button>
+                <button onClick={() => onUpdateStatus(activeReport.id, 'acknowledged', 'PHC doctor notified & triage bay prepared for arrival.')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--color-urgent-soft)] hover:opacity-90 text-[var(--color-urgent)] border border-[var(--color-border)] text-xs font-semibold transition"><Activity className="w-3.5 h-3.5" />Acknowledge</button>
+                <button onClick={() => onUpdateStatus(activeReport.id, 'dispatched', '108 emergency unit dispatched to live GPS coordinates.')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--color-critical-soft)] hover:opacity-90 text-[var(--color-critical)] border border-[var(--color-border)] text-xs font-semibold transition"><Ambulance className="w-3.5 h-3.5" />Dispatch EMS</button>
+                <button onClick={() => onUpdateStatus(activeReport.id, 'resolved', 'Patient received and stabilized. Follow-up active.')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--color-routine-soft)] hover:opacity-90 text-[var(--color-routine)] border border-[var(--color-border)] text-xs font-semibold transition"><CheckCircle className="w-3.5 h-3.5" />Mark handled</button>
               </div>
             </div>
           ) : (
-            <div className="h-full flex items-center justify-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-2xl p-8">
-              Select a patient report to view pre-arrival clinical summary.
-            </div>
+            <div className="h-full flex items-center justify-center text-sm text-[var(--color-text-muted)] border border-dashed border-[var(--color-border)] rounded-xl p-8 bg-[var(--color-surface-soft)]">Select a report to view pre-arrival summary.</div>
           )}
         </div>
       </div>
 
-      {/* SMS Gateway Log (Low-Connectivity Rural Bridge) */}
-      <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
-            <RadioTower className="w-4 h-4" />
-            2G-Resilient SMS Gateway &amp; Clinic Sync Log
-          </div>
-          <span className="text-[10px] text-slate-500 flex items-center gap-1">
-            <Clock className="w-3 h-3" /> Real-time push
-          </span>
+      <div className="ds-subpanel p-4">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-primary)]"><RadioTower className="w-4 h-4" />SMS gateway & clinic sync log</div>
+          <span className="text-xs text-[var(--color-text-subtle)] flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> Real-time</span>
         </div>
-        <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
+        <div className="space-y-2 max-h-36 overflow-y-auto pr-1">
           {smsLogs.map((sms) => (
-            <div
-              key={sms.id}
-              className="flex items-start justify-between gap-2 bg-slate-900/80 border border-slate-800/80 rounded-lg px-2.5 py-1.5 text-[11px]"
-            >
-              <div className="flex items-start gap-2">
-                <MessageSquareText className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />
-                <div>
-                  <span className="text-slate-400 font-medium">
-                    To {sms.recipient}:{' '}
-                  </span>
-                  <span className="text-slate-200 font-mono">{sms.message}</span>
+            <div key={sms.id} className="flex items-start justify-between gap-2 bg-white border border-[var(--color-border)] rounded-lg px-3 py-2 text-xs">
+              <div className="flex items-start gap-2 min-w-0">
+                <MessageSquareText className="w-4 h-4 text-[var(--color-info)] shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <span className="text-[var(--color-text-muted)] font-medium">To {sms.recipient}: </span>
+                  <span className="text-[var(--color-text)] font-mono break-words">{sms.message}</span>
                 </div>
               </div>
-              <span className="text-[10px] font-semibold text-emerald-400 shrink-0">
-                {sms.gatewayStatus}
-              </span>
+              <span className="text-[10px] font-semibold text-[var(--color-routine)] shrink-0">{sms.gatewayStatus}</span>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-        <ShieldAlert className="w-3.5 h-3.5 text-slate-400" />
-        <span>
-          Decision-support triage summary only — formal clinical assessment performed by attending medical staff.
-        </span>
+      <div className="flex items-center gap-2 text-xs text-[var(--color-text-subtle)]">
+        <ShieldAlert className="w-4 h-4" />
+        <span>Decision-support triage summary only — formal clinical assessment performed by attending medical staff.</span>
       </div>
-    </div>
+    </section>
   );
 }

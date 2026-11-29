@@ -1,0 +1,10 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "PRAANA API",
+    "version": "1.0.0",
+    "description": "Healthcare triage, routing, facility, medicine, and order API. Decision support only; not a diagnosis."
+  },
+  "servers": [{ "url": "/api/v1" }],
+  "paths": {}
+}

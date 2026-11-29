@@ -142,23 +142,23 @@ export function MedicineAccess({
   };
 
   return (
-    <div className="flex flex-col gap-4 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-2xl">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400">
+    <section aria-label={t('med.title')} className="ds-panel flex flex-col gap-5 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--color-border)] pb-4">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-[var(--color-violet-soft)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-violet)]">
             <Pill className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-white leading-tight">
+            <h2 className="font-display text-xl font-semibold text-[var(--color-text)] leading-tight tracking-tight">
               {t('med.title')}
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-sm text-[var(--color-text-muted)]">
               {t('med.subtitle')}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300">
-          <ShoppingCart className="w-3.5 h-3.5 text-violet-400" />
+        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--color-surface-soft)] border border-[var(--color-border)] text-sm font-semibold text-[var(--color-text-muted)]">
+          <ShoppingCart className="w-4 h-4 text-[var(--color-violet)]" />
           {cartCount} item{cartCount !== 1 ? 's' : ''}
         </div>
       </div>
@@ -168,18 +168,18 @@ export function MedicineAccess({
         <div className="lg:col-span-7 space-y-3">
           <div className="flex flex-col sm:flex-row gap-2">
             <div className="relative flex-1">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[var(--color-text-subtle)] absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('med.search')}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-violet-500"
+                className="w-full ds-subpanel pl-8 pr-3 py-1.5 text-xs text-[var(--color-text)] placeholder:text-[var(--color-text-subtle)] focus:outline-none "
               />
             </div>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded-xl px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-violet-500"
+              className="ds-subpanel px-2 py-1.5 text-xs text-[var(--color-text)] focus:outline-none "
             >
               {categories.map((c) => (
                 <option key={c} value={c}>
@@ -195,45 +195,45 @@ export function MedicineAccess({
               return (
                 <div
                   key={m.id}
-                  className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 flex flex-col"
+                  className="ds-subpanel p-3 flex flex-col"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-sm font-semibold text-white leading-tight">{m.name}</div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-sm font-semibold text-[var(--color-text)] leading-tight">{m.name}</div>
+                      <div className="text-[11px] text-[var(--color-text-muted)]">
                         {m.genericName} • {m.form} • {m.strength}
                       </div>
                     </div>
                     <span
                       className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
                         m.inStock
-                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                          : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                          ? 'bg-emerald-500/15 text-[var(--color-primary)] border-emerald-500/30'
+                          : 'bg-rose-500/15 text-[var(--color-critical)] border-rose-500/30'
                       }`}
                     >
                       {m.inStock ? t('med.inStock') : t('med.out')}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-400 mt-1.5 flex-1">{m.description}</div>
-                  <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-800/70">
+                  <div className="text-[11px] text-[var(--color-text-muted)] mt-1.5 flex-1">{m.description}</div>
+                  <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--color-border)]">
                     <div>
-                      <div className="text-sm font-bold text-violet-300">₹{m.priceInr}</div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-sm font-bold text-[var(--color-violet)]">₹{m.priceInr}</div>
+                      <div className="text-[10px] text-[var(--color-text-subtle)]">
                         {m.requiresPrescription ? t('med.rx') : t('med.otc')} • {m.category}
                       </div>
                     </div>
                     {inCart > 0 ? (
-                      <div className="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded-lg px-1.5 py-1">
+                      <div className="flex items-center gap-2 bg-[var(--color-surface-soft)] border border-[var(--color-border)] rounded-lg px-1.5 py-1">
                         <button
                           onClick={() => changeQty(m.id, -1)}
-                          className="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200"
+                          className="w-6 h-6 rounded bg-[var(--color-surface-soft)] hover:bg-[var(--color-surface-muted)] flex items-center justify-center text-[var(--color-text)]"
                         >
                           <Minus className="w-3 h-3" />
                         </button>
                         <span className="text-xs font-semibold w-4 text-center">{inCart}</span>
                         <button
                           onClick={() => changeQty(m.id, 1)}
-                          className="w-6 h-6 rounded bg-violet-600 hover:bg-violet-500 flex items-center justify-center text-white"
+                          className="w-6 h-6 rounded bg-[var(--color-violet)] hover:opacity-90 flex items-center justify-center text-[var(--color-text)]"
                         >
                           <Plus className="w-3 h-3" />
                         </button>
@@ -242,7 +242,7 @@ export function MedicineAccess({
                       <button
                         onClick={() => addToCart(m.id)}
                         disabled={!m.inStock}
-                        className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold transition"
+                        className="px-3 py-1.5 rounded-lg bg-[var(--color-violet)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed text-[var(--color-text)] text-xs font-semibold transition"
                       >
                         {t('med.add')}
                       </button>
@@ -256,9 +256,9 @@ export function MedicineAccess({
 
         {/* Cart / Pharmacy / Orders */}
         <div className="lg:col-span-5 space-y-3">
-          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
-            <div className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-              <Store className="w-3.5 h-3.5 text-violet-400" /> {t('med.selectPharmacy')}
+          <div className="ds-subpanel p-3 space-y-2">
+            <div className="text-xs font-semibold text-[var(--color-text-muted)] flex items-center gap-1.5">
+              <Store className="w-3.5 h-3.5 text-[var(--color-violet)]" /> {t('med.selectPharmacy')}
             </div>
             <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
               {pharmacies.map((p) => (
@@ -267,25 +267,25 @@ export function MedicineAccess({
                   onClick={() => setSelectedPharmacyId(p.id)}
                   className={`w-full text-left px-2.5 py-2 rounded-lg border text-xs transition ${
                     selectedPharmacy?.id === p.id
-                      ? 'bg-violet-500/15 border-violet-500/40 text-slate-100'
-                      : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                      ? 'bg-violet-500/15 border-violet-500/40 text-[var(--color-text)]'
+                      : 'bg-[var(--color-surface-soft)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-border-strong)]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold truncate">{p.name}</span>
-                    <span className="text-violet-300 font-semibold shrink-0">
+                    <span className="text-[var(--color-violet)] font-semibold shrink-0">
                       {p.distanceKm.toFixed(1)} km
                     </span>
                   </div>
-                  <div className="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5">
+                  <div className="text-[10px] text-[var(--color-text-muted)] flex items-center gap-2 mt-0.5">
                     <span>{p.type}</span>
-                    {p.open24x7 && <span className="text-emerald-400">24×7</span>}
-                    {p.hasDelivery && <span className="text-sky-400">Delivery</span>}
+                    {p.open24x7 && <span className="text-[var(--color-primary)]">24×7</span>}
+                    {p.hasDelivery && <span className="text-[var(--color-info)]">Delivery</span>}
                   </div>
                 </button>
               ))}
               {pharmacies.length === 0 && (
-                <div className="text-[11px] text-slate-500">No pharmacy in this context.</div>
+                <div className="text-[11px] text-[var(--color-text-subtle)]">No pharmacy in this context.</div>
               )}
             </div>
 
@@ -295,7 +295,7 @@ export function MedicineAccess({
                 className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium border transition ${
                   deliveryMode === 'Pickup'
                     ? 'bg-violet-500/20 border-violet-400 text-violet-200'
-                    : 'bg-slate-900 border-slate-700 text-slate-400'
+                    : 'bg-[var(--color-surface-soft)] border-[var(--color-border)] text-[var(--color-text-muted)]'
                 }`}
               >
                 <Package className="w-3.5 h-3.5" /> {t('med.pickup')}
@@ -306,7 +306,7 @@ export function MedicineAccess({
                 className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium border transition disabled:opacity-40 ${
                   deliveryMode === 'Home Delivery'
                     ? 'bg-violet-500/20 border-violet-400 text-violet-200'
-                    : 'bg-slate-900 border-slate-700 text-slate-400'
+                    : 'bg-[var(--color-surface-soft)] border-[var(--color-border)] text-[var(--color-text-muted)]'
                 }`}
               >
                 <Truck className="w-3.5 h-3.5" /> {t('med.homeDelivery')}
@@ -314,38 +314,38 @@ export function MedicineAccess({
             </div>
           </div>
 
-          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
-            <div className="text-xs font-semibold text-slate-300 mb-2 flex items-center gap-1.5">
-              <ShoppingCart className="w-3.5 h-3.5 text-violet-400" /> {t('med.cart')}
+          <div className="ds-subpanel p-3">
+            <div className="text-xs font-semibold text-[var(--color-text-muted)] mb-2 flex items-center gap-1.5">
+              <ShoppingCart className="w-3.5 h-3.5 text-[var(--color-violet)]" /> {t('med.cart')}
             </div>
             <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
               {cartLines.map((l) => (
                 <div key={l.id} className="flex items-center justify-between text-xs">
-                  <span className="text-slate-300 truncate mr-2">
-                    {l.name} <span className="text-slate-500">×{l.quantity}</span>
+                  <span className="text-[var(--color-text-muted)] truncate mr-2">
+                    {l.name} <span className="text-[var(--color-text-subtle)]">×{l.quantity}</span>
                   </span>
-                  <span className="text-slate-200 font-medium">₹{l.lineTotal}</span>
+                  <span className="text-[var(--color-text)] font-medium">₹{l.lineTotal}</span>
                 </div>
               ))}
               {cartLines.length === 0 && (
-                <div className="text-[11px] text-slate-500">{t('med.cartEmpty')}</div>
+                <div className="text-[11px] text-[var(--color-text-subtle)]">{t('med.cartEmpty')}</div>
               )}
             </div>
-            <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-800 text-sm">
-              <span className="text-slate-400">{t('med.total')}</span>
-              <span className="font-bold text-violet-300">₹{totalInr}</span>
+            <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--color-border)] text-sm">
+              <span className="text-[var(--color-text-muted)]">{t('med.total')}</span>
+              <span className="font-bold text-[var(--color-violet)]">₹{totalInr}</span>
             </div>
             <button
               onClick={placeOrder}
               disabled={!selectedPharmacy || cartLines.length === 0}
-              className="mt-2 w-full px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold transition"
+              className="mt-2 w-full px-3 py-2 rounded-lg bg-[var(--color-violet)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed text-[var(--color-text)] text-xs font-semibold transition"
             >
               {selectedPharmacy
                 ? `${t('med.request')} ${deliveryMode === 'Home Delivery' ? t('med.homeDelivery') : t('med.pickup')} ${t('med.from')} ${selectedPharmacy.name.split('—')[0].trim()}`
                 : t('med.selectPharmacy')}
             </button>
             {selectedPharmacy && cartLines.length > 0 && (
-              <div className="text-[10px] text-slate-500 mt-1.5 flex items-center gap-1">
+              <div className="text-[10px] text-[var(--color-text-subtle)] mt-1.5 flex items-center gap-1">
                 <Clock className="w-3 h-3" />
                 Est. {deliveryMode === 'Home Delivery' ? 'delivery' : 'pickup'} in ~
                 {deliveryMode === 'Home Delivery'
@@ -356,19 +356,19 @@ export function MedicineAccess({
             )}
           </div>
 
-          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
-            <div className="text-xs font-semibold text-slate-300 mb-2 flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> {t('med.recent')}
+          <div className="ds-subpanel p-3">
+            <div className="text-xs font-semibold text-[var(--color-text-muted)] mb-2 flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[var(--color-primary)]" /> {t('med.recent')}
             </div>
             <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
               {orders.slice(0, 4).map((o) => (
-                <div key={o.id} className="bg-slate-900/70 border border-slate-800 rounded-lg px-2.5 py-2 text-[11px]">
+                <div key={o.id} className="bg-[var(--color-surface-soft)] border border-[var(--color-border)] rounded-lg px-2.5 py-2 text-[11px]">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-200">{o.id}</span>
-                    <span className="text-emerald-400 font-medium">{o.status}</span>
+                    <span className="font-semibold text-[var(--color-text)]">{o.id}</span>
+                    <span className="text-[var(--color-primary)] font-medium">{o.status}</span>
                   </div>
-                  <div className="text-slate-400 truncate">{o.facilityName}</div>
-                  <div className="text-slate-500 flex items-center gap-2 mt-0.5">
+                  <div className="text-[var(--color-text-muted)] truncate">{o.facilityName}</div>
+                  <div className="text-[var(--color-text-subtle)] flex items-center gap-2 mt-0.5">
                     <span className="flex items-center gap-1">
                       {o.deliveryMode === 'Home Delivery' ? <Home className="w-3 h-3" /> : <MapPin className="w-3 h-3" />}
                       {o.deliveryMode === 'Home Delivery' ? t('med.homeDelivery') : t('med.pickup')}
@@ -379,16 +379,16 @@ export function MedicineAccess({
                 </div>
               ))}
               {orders.length === 0 && (
-                <div className="text-[11px] text-slate-500">{t('med.noOrders')}</div>
+                <div className="text-[11px] text-[var(--color-text-subtle)]">{t('med.noOrders')}</div>
               )}
             </div>
           </div>
         </div>
       </div>
 
-      <p className="text-[10px] text-slate-500">
+      <p className="text-xs text-[var(--color-text-subtle)]">
         {t('med.demo')}
       </p>
-    </div>
+    </section>
   );
 }

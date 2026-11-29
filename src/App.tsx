@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Columns2,
   Hospital,
   MapPinned,
   Mic,
+  Moon,
   Pill,
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Sun,
   X,
 } from 'lucide-react';
 import { PatientApp } from './components/PatientApp';
@@ -22,6 +24,7 @@ import { UI_LANGUAGES } from './i18n/translations';
 import type { CaseStatus, Facility, MedicineOrder, SmsLogEntry, TriageReport } from './types';
 
 type ViewMode = 'split' | 'patient' | 'clinic' | 'hospitals' | 'medicines';
+type ThemeMode = 'dark' | 'light';
 
 const INITIAL_REPORT = runTriageEngine({
   patientName: 'Mahesh Gowda (Village Resident)',
@@ -59,7 +62,15 @@ export function App() {
   const [medicineOrders, setMedicineOrders] = useState<MedicineOrder[]>([]);
   const [selectedPharmacyId, setSelectedPharmacyId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    try { return (localStorage.getItem('praana_theme') as ThemeMode) || 'light'; } catch { return 'light'; }
+  });
   const { t, lang, setLang, autoDetect, setAutoDetect } = useLanguage();
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('praana_theme', theme); } catch {}
+  }, [theme]);
 
   const handleNewReport = (report: TriageReport) => {
     setReports((prev) => [report, ...prev]);
@@ -175,148 +186,160 @@ export function App() {
     return { lat: anchor.lat + 0.0018, lng: anchor.lng - 0.0012 };
   }, [activeContext]);
 
-  return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
-        <div className="max-w-[1440px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-sky-600 flex items-center justify-center text-white shadow-lg shadow-emerald-500/20">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-extrabold tracking-tight text-white">
-                  PRAANA
-                </h1>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  PROTOTYPE v1.0
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                {t('app.tag')}
-              </p>
-            </div>
-          </div>
+  const navItems: { id: ViewMode; label: string; icon: typeof Columns2 }[] = [
+    { id: 'split', label: t('nav.split'), icon: Columns2 },
+    { id: 'patient', label: t('nav.patient'), icon: Mic },
+    { id: 'clinic', label: t('nav.clinic'), icon: Hospital },
+    { id: 'hospitals', label: t('nav.nearby'), icon: MapPinned },
+    { id: 'medicines', label: t('nav.medicines'), icon: Pill },
+  ];
 
-          <div className="flex items-center gap-2">
-          {/* View Mode Switcher */}
-          <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 overflow-x-auto">
-            <button
-              onClick={() => setViewMode('split')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                viewMode === 'split'
-                  ? 'bg-emerald-600 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Columns2 className="w-3.5 h-3.5" />
-              {t('nav.split')}
-            </button>
-            <button
-              onClick={() => setViewMode('patient')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                viewMode === 'patient'
-                  ? 'bg-emerald-600 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Mic className="w-3.5 h-3.5" />
-              {t('nav.patient')}
-            </button>
-            <button
-              onClick={() => setViewMode('clinic')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                viewMode === 'clinic'
-                  ? 'bg-sky-600 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Hospital className="w-3.5 h-3.5" />
-              {t('nav.clinic')}
-            </button>
-            <button
-              onClick={() => setViewMode('hospitals')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                viewMode === 'hospitals'
-                  ? 'bg-emerald-600 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <MapPinned className="w-3.5 h-3.5" />
-              {t('nav.nearby')}
-            </button>
-            <button
-              onClick={() => setViewMode('medicines')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                viewMode === 'medicines'
-                  ? 'bg-violet-600 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Pill className="w-3.5 h-3.5" />
-              {t('nav.medicines')}
-            </button>
+  return (
+    <div className="ds-shell min-h-screen text-[var(--color-text)] flex flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[var(--color-primary)] focus:text-white focus:font-semibold"
+      >
+        Skip to content
+      </a>
+
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 border-b border-[var(--color-border)] bg-[var(--color-bg-elev)]/95 backdrop-blur supports-[backdrop-filter]:bg-[var(--color-bg-elev)]/90">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
+          <div className="py-3 flex items-center justify-between gap-3 border-b border-[var(--color-border)]">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-[var(--color-primary)] flex items-center justify-center text-white shrink-0 shadow-sm">
+                <ShieldCheck className="w-5 h-5" strokeWidth={2.4} />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="font-display text-xl font-bold tracking-tight text-[var(--color-text)]">PRAANA</h1>
+                  <span className="ds-chip text-[var(--color-primary)] border-[var(--color-border)] bg-[var(--color-primary-soft)]">Care coordination</span>
+                </div>
+                <p className="text-sm text-[var(--color-text-muted)] truncate max-w-[70ch]">{t('app.tag')}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setTheme((v) => (v === 'dark' ? 'light' : 'dark'))}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-soft)] text-sm font-medium transition"
+                aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              >
+                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                <span className="hidden sm:inline">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSettings(true)}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elev)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-soft)] text-sm font-medium transition"
+                aria-label={t('nav.settings')}
+                aria-haspopup="dialog"
+              >
+                <Settings className="w-4 h-4" />
+                <span className="hidden sm:inline">{t('nav.settings')}</span>
+              </button>
+            </div>
           </div>
-          <button
-            onClick={() => setShowSettings(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 text-xs font-semibold transition"
-            aria-label={t('nav.settings')}
-          >
-            <Settings className="w-4 h-4" />
-            <span className="hidden sm:inline">{t('nav.settings')}</span>
-          </button>
-          </div>
+          <nav aria-label="Primary" className="flex items-center gap-1 overflow-x-auto py-2">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = viewMode === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setViewMode(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition border ${
+                    active
+                      ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary-strong)] border-transparent'
+                      : 'text-[var(--color-text-muted)] border-transparent hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-text)]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
       </header>
 
       {showSettings && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Settings className="w-4 h-4 text-emerald-400" /> {t('settings.title')}
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/20 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-title"
+          onClick={() => setShowSettings(false)}
+        >
+          <div
+            className="ds-panel w-full max-w-lg p-5 sm:p-6 animate-fade-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-5">
+              <h3 id="settings-title" className="text-lg font-semibold text-[var(--color-text)] flex items-center gap-2 font-display">
+                <span className="w-9 h-9 rounded-lg bg-[var(--color-primary-soft)] text-[var(--color-primary)] flex items-center justify-center">
+                  <Settings className="w-4 h-4" />
+                </span>
+                {t('settings.title')}
               </h3>
-              <button onClick={() => setShowSettings(false)} className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowSettings(false)}
+                className="p-2 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-soft)]"
+                aria-label={t('settings.close')}
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div>
-                <div className="text-xs font-semibold text-slate-200">{t('settings.language')}</div>
-                <p className="text-[11px] text-slate-400 mb-2">{t('settings.languageHint')}</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {UI_LANGUAGES.map((l) => (
-                    <button
-                      key={l.code}
-                      onClick={() => setLang(l.code)}
-                      className={`px-3 py-2 rounded-xl text-xs font-medium border transition text-left ${
-                        lang === l.code
-                          ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
-                          : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
-                      }`}
-                    >
-                      <div>{l.native}</div>
-                      <div className="text-[10px] opacity-70">{l.label}</div>
-                    </button>
-                  ))}
+                <div className="text-sm font-semibold text-[var(--color-text)]">{t('settings.language')}</div>
+                <p className="text-sm text-[var(--color-text-muted)] mt-0.5 mb-3">{t('settings.languageHint')}</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" role="radiogroup" aria-label={t('settings.language')}>
+                  {UI_LANGUAGES.map((l) => {
+                    const active = lang === l.code;
+                    return (
+                      <button
+                        key={l.code}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setLang(l.code)}
+                        className={`px-3 py-2.5 rounded-xl text-sm border transition text-left ${
+                          active
+                            ? 'bg-[var(--color-primary-soft)] border-[var(--color-primary)]/25 text-[var(--color-primary-strong)]'
+                            : 'bg-white border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-soft)]'
+                        }`}
+                      >
+                        <div className="font-medium">{l.native}</div>
+                        <div className="text-[11px] text-[var(--color-text-subtle)]">{l.label}</div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-              <label className="flex items-start gap-3 bg-slate-950/70 border border-slate-800 rounded-xl p-3 cursor-pointer">
+              <label className="flex items-start gap-3 bg-[var(--color-surface-soft)] border border-[var(--color-border)] rounded-xl p-3.5 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={autoDetect}
                   onChange={(e) => setAutoDetect(e.target.checked)}
-                  className="mt-0.5 accent-emerald-500"
+                  className="mt-1 w-4 h-4 accent-[var(--color-primary)]"
                 />
                 <div>
-                  <div className="text-xs font-semibold text-slate-200">{t('settings.autoDetect')}</div>
-                  <div className="text-[11px] text-slate-400">{t('settings.autoDetectHint')}</div>
+                  <div className="text-sm font-semibold text-[var(--color-text)]">{t('settings.autoDetect')}</div>
+                  <div className="text-sm text-[var(--color-text-muted)] mt-0.5 leading-relaxed">{t('settings.autoDetectHint')}</div>
                 </div>
               </label>
             </div>
-            <div className="mt-4 flex justify-end">
-              <button onClick={() => setShowSettings(false)} className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowSettings(false)}
+                className="px-4 py-2.5 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-strong)] text-white text-sm font-semibold transition"
+              >
                 {t('settings.close')}
               </button>
             </div>
@@ -325,35 +348,51 @@ export function App() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6">
-        {/* Pipeline Strip */}
-        <div className="mb-5 flex items-stretch gap-2 overflow-x-auto pb-1">
-          {[
-            { icon: Mic, label: t('pipeline.voice'), detail: t('pipeline.voiceD') },
-            { icon: Activity, label: t('pipeline.analysis'), detail: t('pipeline.analysisD') },
-            { icon: ShieldAlert, label: t('pipeline.triage'), detail: t('pipeline.triageD') },
-            { icon: Hospital, label: t('pipeline.routing'), detail: t('pipeline.routingD') },
-          ].map((stage, idx) => (
-            <div key={stage.label} className="flex items-center gap-2 shrink-0">
-              <div className="flex items-center gap-2.5 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2">
-                <stage.icon className="w-4 h-4 text-emerald-400" />
-                <div>
-                  <div className="text-[11px] font-semibold text-slate-100 leading-tight">
-                    {stage.label}
-                  </div>
-                  <div className="text-[10px] text-slate-500">{stage.detail}</div>
-                </div>
+      <main id="main-content" className="flex-1 max-w-[1400px] w-full mx-auto p-4 sm:p-6 lg:p-8">
+        <section aria-label="PRAANA workflow" className="mb-6">
+          <div className="ds-panel p-5 sm:p-6">
+            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-5">
+              <div>
+                <p className="text-xs font-semibold tracking-[0.08em] uppercase text-[var(--color-primary)] mb-2">Voice-first care support</p>
+                <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--color-text)] tracking-tight max-w-3xl">
+                  Simple triage and care routing for everyday healthcare
+                </h2>
+                <p className="text-sm sm:text-base text-[var(--color-text-muted)] mt-2 max-w-3xl leading-relaxed">
+                  PRAANA captures symptoms in local language, highlights distress signals, and prepares a clear summary for clinics, pharmacies, and emergency routing. It supports decisions and does not replace a medical diagnosis.
+                </p>
               </div>
-              {idx < 3 && <span className="text-slate-700 text-sm">→</span>}
+              <div className="inline-flex items-center gap-2 text-xs text-[var(--color-text-muted)] px-3 py-2 rounded-lg bg-[var(--color-surface-soft)] border border-[var(--color-border)]">
+                <span className="w-2 h-2 rounded-full bg-[var(--color-routine)]" />
+                Demo environment
+              </div>
             </div>
-          ))}
-        </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              {[
+                { icon: Mic, label: t('pipeline.voice'), detail: t('pipeline.voiceD') },
+                { icon: Activity, label: t('pipeline.analysis'), detail: t('pipeline.analysisD') },
+                { icon: ShieldAlert, label: t('pipeline.triage'), detail: t('pipeline.triageD') },
+                { icon: Hospital, label: t('pipeline.routing'), detail: t('pipeline.routingD') },
+              ].map((stage, idx) => (
+                <div key={stage.label} className="ds-subpanel p-4 flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--color-primary-soft)] text-[var(--color-primary)] flex items-center justify-center shrink-0">
+                    <stage.icon className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-semibold text-[var(--color-text-subtle)] mb-0.5">Step {idx + 1}</div>
+                    <div className="text-sm font-semibold text-[var(--color-text)] leading-tight">{stage.label}</div>
+                    <div className="text-xs text-[var(--color-text-muted)] mt-1">{stage.detail}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
 
         <div
           className={`grid gap-6 ${
             viewMode === 'split'
               ? 'grid-cols-1 xl:grid-cols-12'
-              : 'grid-cols-1 max-w-5xl mx-auto'
+              : 'grid-cols-1 max-w-6xl mx-auto'
           }`}
         >
           {(viewMode === 'split' || viewMode === 'patient') && (

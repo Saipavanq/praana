@@ -30,15 +30,15 @@ interface NearbyHospitalsProps {
 type TypeFilter = 'all' | 'hospital' | 'clinic' | 'pharmacy' | 'ems' | 'open24x7';
 
 const TYPE_STYLES: Record<FacilityType, { dot: string; chip: string }> = {
-  'Sub-Centre': { dot: '#94a3b8', chip: 'bg-slate-500/15 text-slate-300 border-slate-500/30' },
-  PHC: { dot: '#34d399', chip: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
-  CHC: { dot: '#38bdf8', chip: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
-  'District Hospital': { dot: '#f87171', chip: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
+  'Sub-Centre': { dot: '#94a3b8', chip: 'bg-[var(--color-surface-soft)] text-[var(--color-text-muted)] border-[var(--color-border)]' },
+  PHC: { dot: '#34d399', chip: 'bg-emerald-500/15 text-[var(--color-primary)] border-emerald-500/30' },
+  CHC: { dot: '#38bdf8', chip: 'bg-sky-500/15 text-[var(--color-info)] border-sky-500/30' },
+  'District Hospital': { dot: '#f87171', chip: 'bg-rose-500/15 text-[var(--color-critical)] border-rose-500/30' },
   'Specialty Hospital': { dot: '#c084fc', chip: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
   'Urgent Care': { dot: '#fbbf24', chip: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-  'EMS Station': { dot: '#fb7185', chip: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
+  'EMS Station': { dot: '#fb7185', chip: 'bg-rose-500/15 text-[var(--color-critical)] border-rose-500/30' },
   Clinic: { dot: '#2dd4bf', chip: 'bg-teal-500/15 text-teal-300 border-teal-500/30' },
-  Pharmacy: { dot: '#a78bfa', chip: 'bg-violet-500/15 text-violet-300 border-violet-500/30' },
+  Pharmacy: { dot: '#a78bfa', chip: 'bg-violet-500/15 text-[var(--color-violet)] border-violet-500/30' },
   'Medical Shop': { dot: '#f472b6', chip: 'bg-pink-500/15 text-pink-300 border-pink-500/30' },
 };
 
@@ -178,44 +178,48 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
   const patientXY = project(patientPos.lat, patientPos.lng);
 
   return (
-    <div className="flex flex-col gap-4 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-2xl">
+    <section aria-label={t('nearby.title')} className="ds-panel flex flex-col gap-5 p-4 sm:p-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--color-border)] pb-4">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-[var(--color-primary-soft)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)]">
             <MapPin className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-white leading-tight">
+            <h2 className="font-display text-xl font-semibold text-[var(--color-text)] leading-tight tracking-tight">
               {t('nearby.title')}
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-sm text-[var(--color-text-muted)]">
               {t('nearby.subtitle')}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+        <div className="flex items-center bg-[var(--color-surface-soft)] p-1 rounded-xl border border-[var(--color-border)]" role="group" aria-label="Network context">
           <button
+            type="button"
             onClick={() => switchContext('rural')}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+            aria-pressed={contextMode === 'rural'}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold transition ${
               contextMode === 'rural'
-                ? 'bg-emerald-600 text-white shadow'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-white text-[var(--color-primary-strong)] shadow-sm border border-[var(--color-border)]'
+                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
             }`}
           >
-            <Trees className="w-3.5 h-3.5" />
+            <Trees className="w-4 h-4" />
             {t('nearby.rural')}
           </button>
           <button
+            type="button"
             onClick={() => switchContext('urban')}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+            aria-pressed={contextMode === 'urban'}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold transition ${
               contextMode === 'urban'
-                ? 'bg-sky-600 text-white shadow'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-white text-[var(--color-primary-strong)] shadow-sm border border-[var(--color-border)]'
+                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
             }`}
           >
-            <Building2 className="w-3.5 h-3.5" />
+            <Building2 className="w-4 h-4" />
             {t('nearby.urban')}
           </button>
         </div>
@@ -223,12 +227,12 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
 
       {/* Location bar + stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <div className="col-span-2 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
+        <div className="col-span-2 ds-subpanel px-3 py-2">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs text-slate-300 min-w-0">
+            <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)] min-w-0">
               <span
                 className={`w-2 h-2 rounded-full shrink-0 ${
-                  gpsLocked ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
+                  gpsLocked ? 'bg-[var(--color-primary)] animate-pulse' : 'bg-[var(--color-text-subtle)]'
                 }`}
               />
               <span className="truncate">
@@ -238,39 +242,39 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
             </div>
             <button
               onClick={lockGps}
-              className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold transition"
+              className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-strong)] text-[var(--color-text)] text-[11px] font-semibold transition"
             >
               <LocateFixed className="w-3 h-3" />
               {gpsLocked ? t('nearby.refreshGps') : t('nearby.useLocation')}
             </button>
           </div>
-          <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
+          <div className="text-[10px] text-[var(--color-text-subtle)] mt-0.5 font-mono">
             Home: {homePos.lat.toFixed(5)}, {homePos.lng.toFixed(5)} • Current: {patientPos.lat.toFixed(5)}, {patientPos.lng.toFixed(5)}
           </div>
         </div>
 
-        <div className="bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
-          <div className="text-[10px] text-slate-400">{t('nearby.nearestHome')}</div>
-          <div className="text-[11px] text-slate-200 mt-0.5">
-            <span className="text-rose-300 font-semibold">{t('nearby.hospital')}:</span>{' '}
+        <div className="ds-subpanel px-3 py-2">
+          <div className="text-[10px] text-[var(--color-text-muted)]">{t('nearby.nearestHome')}</div>
+          <div className="text-[11px] text-[var(--color-text)] mt-0.5">
+            <span className="text-[var(--color-critical)] font-semibold">{t('nearby.hospital')}:</span>{' '}
             {nearestHospital ? `${nearestHospital.distanceKm.toFixed(2)} km` : '—'}
           </div>
-          <div className="text-[11px] text-slate-200">
+          <div className="text-[11px] text-[var(--color-text)]">
             <span className="text-teal-300 font-semibold">{t('nearby.clinic')}:</span>{' '}
             {nearestClinic ? `${nearestClinic.distanceKm.toFixed(2)} km` : '—'}
           </div>
-          <div className="text-[11px] text-slate-200">
-            <span className="text-violet-300 font-semibold">{t('nearby.pharmacy')}:</span>{' '}
+          <div className="text-[11px] text-[var(--color-text)]">
+            <span className="text-[var(--color-violet)] font-semibold">{t('nearby.pharmacy')}:</span>{' '}
             {nearestPharmacy ? `${nearestPharmacy.distanceKm.toFixed(2)} km` : '—'}
           </div>
         </div>
 
-        <div className="bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
-          <div className="text-[10px] text-slate-400">{t('nearby.network')}</div>
-          <div className="text-sm font-bold text-sky-400">
+        <div className="ds-subpanel px-3 py-2">
+          <div className="text-[10px] text-[var(--color-text-muted)]">{t('nearby.network')}</div>
+          <div className="text-sm font-bold text-[var(--color-info)]">
             {allInContext.length} {t('nearby.locations')}
           </div>
-          <div className="text-[10px] text-slate-500">
+          <div className="text-[10px] text-[var(--color-text-subtle)]">
             {open24x7} {t('nearby.open24')} • {t('nearby.nearest')} {nearest ? `${nearest.distanceKm.toFixed(1)} km` : '—'}
           </div>
         </div>
@@ -279,7 +283,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Map */}
         <div className="lg:col-span-5 space-y-2">
-          <div className="relative bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden">
+          <div className="relative ds-subpanel rounded-2xl overflow-hidden">
             <svg
               viewBox={`0 0 ${mapW} ${mapH}`}
               className="w-full h-auto block"
@@ -408,7 +412,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
               {(['District Hospital', 'Clinic', 'Pharmacy', 'EMS Station'] as FacilityType[]).map((t) => (
                 <span
                   key={t}
-                  className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950/85 border border-slate-800 text-[9px] text-slate-300"
+                  className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/95 border border-[var(--color-border)] text-[9px] text-[var(--color-text-muted)]"
                 >
                   <span
                     className="w-1.5 h-1.5 rounded-full"
@@ -418,20 +422,20 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                 </span>
               ))}
             </div>
-            <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-slate-950/85 border border-slate-800 text-[9px] text-slate-500">
+            <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-white/95 border border-[var(--color-border)] text-[9px] text-[var(--color-text-subtle)]">
               Demo map • tap a pin
             </div>
           </div>
 
           {/* Selected facility quick card */}
           {selected && (
-            <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div className="ds-subpanel p-3 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="text-sm font-bold text-white leading-tight">
+                  <div className="text-sm font-bold text-[var(--color-text)] leading-tight">
                     {selected.name}
                   </div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-[11px] text-[var(--color-text-muted)]">
                     {selected.type} • {selected.address}
                   </div>
                 </div>
@@ -440,21 +444,21 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                 </span>
               </div>
 
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-300">
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--color-text-muted)]">
                 <span className="flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-sky-400" /> ~{selected.etaMin} min
+                  <Clock className="w-3 h-3 text-[var(--color-info)]" /> ~{selected.etaMin} min
                 </span>
                 <span className="flex items-center gap-1">
-                  <MapPin className="w-3 h-3 text-emerald-400" /> {selected.distanceFromHomeKm.toFixed(2)} km {t('nearby.fromHome')}
+                  <MapPin className="w-3 h-3 text-[var(--color-primary)]" /> {selected.distanceFromHomeKm.toFixed(2)} km {t('nearby.fromHome')}
                 </span>
                 {selected.category !== 'pharmacy' && (
                   <span className="flex items-center gap-1">
-                    <BedDouble className="w-3 h-3 text-emerald-400" /> {selected.beds} {t('nearby.beds')}
+                    <BedDouble className="w-3 h-3 text-[var(--color-primary)]" /> {selected.beds} {t('nearby.beds')}
                     {selected.icuBeds > 0 && ` • ${selected.icuBeds} ICU`}
                   </span>
                 )}
                 <span className="flex items-center gap-1">
-                  <Siren className="w-3 h-3 text-rose-400" />
+                  <Siren className="w-3 h-3 text-[var(--color-critical)]" />
                   {selected.open24x7 ? '24×7' : 'Day hours'}
                 </span>
                 <span className="flex items-center gap-1">
@@ -467,7 +471,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                 {selected.services.slice(0, 4).map((s) => (
                   <span
                     key={s}
-                    className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] text-slate-300"
+                    className="px-1.5 py-0.5 rounded bg-[var(--color-surface-soft)] border border-[var(--color-border)] text-[10px] text-[var(--color-text-muted)]"
                   >
                     {s}
                   </span>
@@ -480,8 +484,8 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                     onClick={() => handleRoute(selected)}
                     className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                       routedId === selected.id
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                        ? 'bg-emerald-500/20 text-[var(--color-primary)] border border-emerald-500/40'
+                        : 'bg-[var(--color-primary)] hover:bg-[var(--color-primary-strong)] text-[var(--color-text)]'
                     }`}
                   >
                     {routedId === selected.id ? (
@@ -497,14 +501,14 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                 ) : (
                   <button
                     onClick={() => onOpenMedicines(selected.id)}
-                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition"
+                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-violet)] hover:opacity-90 text-white text-xs font-semibold transition"
                   >
                     <Pill className="w-3.5 h-3.5" /> {t('nearby.openMeds')}
                   </button>
                 )}
                 <a
                   href={`tel:${selected.phone.replace(/[^0-9+]/g, '')}`}
-                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition"
+                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-surface-soft)] hover:bg-[var(--color-surface-muted)] border border-[var(--color-border)] text-xs font-semibold text-[var(--color-text)] transition"
                 >
                   <Phone className="w-3.5 h-3.5" /> {t('nearby.call')}
                 </a>
@@ -517,13 +521,13 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
         <div className="lg:col-span-7 space-y-2">
           <div className="flex flex-col sm:flex-row gap-2">
             <div className="relative flex-1">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[var(--color-text-subtle)] absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('nearby.search')}
                 aria-label={t('nearby.search')}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+                className="w-full ds-subpanel pl-8 pr-3 py-1.5 text-xs text-[var(--color-text)] placeholder:text-[var(--color-text-subtle)] focus:outline-none "
               />
             </div>
             <div className="flex items-center gap-1.5">
@@ -531,7 +535,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as 'distance' | 'capability')}
                 aria-label="Sort facilities"
-                className="bg-slate-950 border border-slate-800 rounded-xl px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                className="ds-subpanel px-2 py-1.5 text-xs text-[var(--color-text)] focus:outline-none "
               >
                 <option value="distance">{t('nearby.sortNearest')}</option>
                 <option value="capability">{t('nearby.sortCap')}</option>
@@ -555,8 +559,8 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                 onClick={() => setTypeFilter(key)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${
                   typeFilter === key
-                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                    ? 'bg-emerald-500/20 border-emerald-400 text-[var(--color-primary)]'
+                    : 'bg-white border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:border-[var(--color-border-strong)]'
                 }`}
               >
                 {label}
@@ -573,31 +577,31 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                   onClick={() => setSelectedId(f.id)}
                   className={`w-full text-left p-3 rounded-xl border transition ${
                     isSelected
-                      ? 'bg-slate-800/90 border-emerald-500/50'
-                      : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
+                      ? 'bg-[var(--color-surface-soft)]/90 border-emerald-500/50'
+                      : 'bg-white border-[var(--color-border)] hover:border-[var(--color-border-strong)]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-bold text-white truncate">{f.name}</span>
+                        <span className="text-sm font-bold text-[var(--color-text)] truncate">{f.name}</span>
                         {f.open24x7 && (
-                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[9px] font-bold">
+                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-500/15 text-[var(--color-primary)] border border-emerald-500/30 text-[9px] font-bold">
                             24×7
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
+                      <div className="text-[11px] text-[var(--color-text-muted)] mt-0.5 flex items-center gap-1">
                         <MapPin className="w-3 h-3 shrink-0" />
                         <span className="truncate">{f.address}</span>
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="text-sm font-bold text-emerald-400">
+                      <div className="text-sm font-bold text-[var(--color-primary)]">
                         {f.distanceKm.toFixed(2)} km
                       </div>
-                      <div className="text-[10px] text-slate-500">~{f.etaMin} min</div>
-                      <div className="text-[10px] text-slate-500">{f.distanceFromHomeKm.toFixed(2)} km {t('nearby.fromHome')}</div>
+                      <div className="text-[10px] text-[var(--color-text-subtle)]">~{f.etaMin} min</div>
+                      <div className="text-[10px] text-[var(--color-text-subtle)]">{f.distanceFromHomeKm.toFixed(2)} km {t('nearby.fromHome')}</div>
                     </div>
                   </div>
 
@@ -606,27 +610,27 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                       {f.type}
                     </span>
                     {f.category !== 'pharmacy' ? (
-                      <span className="flex items-center gap-1 text-slate-400">
+                      <span className="flex items-center gap-1 text-[var(--color-text-muted)]">
                         <BedDouble className="w-3 h-3" /> {f.beds} {t('nearby.beds')}
                         {f.icuBeds > 0 && ` • ${f.icuBeds} ICU`}
                       </span>
                     ) : (
-                      <span className="flex items-center gap-1 text-violet-300">
+                      <span className="flex items-center gap-1 text-[var(--color-violet)]">
                         <Pill className="w-3 h-3" /> {t('nearby.medsAvail')}
                       </span>
                     )}
                     {f.hasDelivery && (
-                      <span className="flex items-center gap-1 text-sky-300">
+                      <span className="flex items-center gap-1 text-[var(--color-info)]">
                         <Truck className="w-3 h-3" /> {t('nearby.delivery')}
                       </span>
                     )}
-                    <span className="flex items-center gap-1 text-slate-400">
-                      <Star className="w-3 h-3 text-amber-400" />
+                    <span className="flex items-center gap-1 text-[var(--color-text-muted)]">
+                      <Star className="w-3 h-3 text-[var(--color-urgent)]" />
                       {Array.from({ length: 5 }).map((_, i) => (
                         <span
                           key={i}
                           className={`w-1 h-1 rounded-full ${
-                            i < f.capability ? 'bg-amber-400' : 'bg-slate-700'
+                            i < f.capability ? 'bg-[var(--color-urgent)]' : 'bg-[var(--color-border-strong)]'
                           }`}
                         />
                       ))}
@@ -637,23 +641,23 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
                     {f.services.slice(0, 3).map((s) => (
                       <span
                         key={s}
-                        className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] text-slate-400"
+                        className="px-1.5 py-0.5 rounded bg-[var(--color-surface-soft)] border border-[var(--color-border)] text-[10px] text-[var(--color-text-muted)]"
                       >
                         {s}
                       </span>
                     ))}
                     {f.services.length > 3 && (
-                      <span className="text-[10px] text-slate-500 self-center">
+                      <span className="text-[10px] text-[var(--color-text-subtle)] self-center">
                         +{f.services.length - 3} more
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-800/70">
-                    <span className="text-[10px] text-slate-500 flex items-center gap-1">
+                  <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-[var(--color-border)]">
+                    <span className="text-[10px] text-[var(--color-text-subtle)] flex items-center gap-1">
                       <Languages className="w-3 h-3" /> {f.languages.join(' • ')}
                     </span>
-                    <span className="text-[10px] font-semibold text-emerald-400 flex items-center gap-1">
+                    <span className="text-[10px] font-semibold text-[var(--color-primary)] flex items-center gap-1">
                       {t('nearby.details')} <ArrowRight className="w-3 h-3" />
                     </span>
                   </div>
@@ -662,7 +666,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
             })}
 
             {facilities.length === 0 && (
-              <div className="text-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl p-8">
+              <div className="text-center text-xs text-[var(--color-text-subtle)] border border-dashed border-[var(--color-border)] rounded-xl p-8">
                 {t('nearby.noMatch')}
               </div>
             )}
@@ -670,12 +674,12 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-        <Crosshair className="w-3.5 h-3.5 text-slate-400" />
+      <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-subtle)]">
+        <Crosshair className="w-4 h-4" />
         <span>
           {t('nearby.demo')}
         </span>
       </div>
-    </div>
+    </section>
   );
 }
