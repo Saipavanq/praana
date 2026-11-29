@@ -185,6 +185,12 @@ export function extractSymptoms(text: string): ExtractedSymptom[] {
 export function runTriageEngine(params: {
   patientName: string;
   age: number;
+  gender?: TriageReport['gender'];
+  mobile?: string;
+  email?: string;
+  address?: string;
+  emergencyContact?: string;
+  notes?: string;
   dialect: DialectCode;
   contextMode: ContextMode;
   rawTranscript: string;
@@ -195,6 +201,12 @@ export function runTriageEngine(params: {
   const {
     patientName,
     age,
+    gender,
+    mobile,
+    email,
+    address,
+    emergencyContact,
+    notes,
     dialect,
     contextMode,
     rawTranscript,
@@ -304,6 +316,12 @@ export function runTriageEngine(params: {
     }),
     patientName,
     age,
+    gender,
+    mobile,
+    email,
+    address,
+    emergencyContact,
+    notes,
     dialect,
     dialectLabel: `${dialectCfg.label} (${dialectCfg.nativeName})`,
     contextMode,

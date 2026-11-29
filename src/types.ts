@@ -50,11 +50,30 @@ export interface SmsLogEntry {
   gatewayStatus: 'DELIVERED' | 'SENT';
 }
 
+export type Gender = 'male' | 'female' | 'other' | 'prefer_not_to_say' | '';
+
+export interface PatientProfile {
+  name: string;
+  age: number;
+  gender: Gender;
+  mobile: string;
+  email: string;
+  address: string;
+  emergencyContact: string;
+  notes: string;
+}
+
 export interface TriageReport {
   id: string;
   timestamp: string;
   patientName: string;
   age: number;
+  gender?: Gender;
+  mobile?: string;
+  email?: string;
+  address?: string;
+  emergencyContact?: string;
+  notes?: string;
   dialect: DialectCode;
   dialectLabel: string;
   contextMode: ContextMode;

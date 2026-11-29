@@ -29,6 +29,8 @@ import type {
   AcousticMetrics,
   ContextMode,
   DialectCode,
+  Gender,
+  PatientProfile,
   TriageReport,
 } from '../types';
 
@@ -37,14 +39,22 @@ interface PatientAppProps {
   latestPatientReport: TriageReport | null;
 }
 
+const PROFILE_KEY = 'praana_patient_profile';
+const emptyProfile: PatientProfile = { name: '', age: 0, gender: '', mobile: '', email: '', address: '', emergencyContact: '', notes: '' };
+
 export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps) {
   const [dialect, setDialect] = useState<DialectCode>('hi-IN');
   const [contextMode, setContextMode] = useState<ContextMode>('rural');
-  const [patientName, setPatientName] = useState('Ramesh Kumar');
-  const [age, setAge] = useState(42);
+  const [profile, setProfile] = useState<PatientProfile>(() => {
+    try { return { ...emptyProfile, ...JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}') }; } catch { return emptyProfile; }
+  });
   const [customText, setCustomText] = useState('');
   const [activeScenarioLabel, setActiveScenarioLabel] = useState<string | null>(null);
+  const [showProfile, setShowProfile] = useState(true);
   const { t, lang, autoDetect, setLang, detectedLang, setDetectedLang } = useLanguage();
+
+  useEffect(() => { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch {} }, [profile]);
+  const updateProfile = (patch: Partial<PatientProfile>) => setProfile((p) => ({ ...p, ...patch }));
 
   const {
     isListening,
@@ -88,17 +98,24 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
     overrideEnglish?: string,
     overrideAcoustics?: AcousticMetrics,
     overrideContext?: ContextMode,
-    overrideName?: string,
-    overrideAge?: number
+    overrideProfile?: Partial<PatientProfile>
   ) => {
     const raw = (overrideText ?? transcript) || customText;
     if (!raw.trim()) return;
+    const p = { ...profile, ...overrideProfile };
+    if (!p.name.trim()) { setShowProfile(true); return; }
 
     if (isListening) stopListening();
 
     const report = runTriageEngine({
-      patientName: overrideName ?? patientName,
-      age: overrideAge ?? age,
+      patientName: p.name.trim(),
+      age: p.age || 0,
+      gender: p.gender,
+      mobile: p.mobile.trim(),
+      email: p.email.trim(),
+      address: p.address.trim(),
+      emergencyContact: p.emergencyContact.trim(),
+      notes: p.notes.trim(),
       dialect,
       contextMode: overrideContext ?? contextMode,
       rawTranscript: raw.trim(),
@@ -120,13 +137,12 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
           : dialectCfg.samples.routineFever;
 
     const mode: ContextMode = type === 'urban' ? 'urban' : 'rural';
-    const pName =
+    const demoProfile: Partial<PatientProfile> =
       type === 'rural'
-        ? 'Ramesh Yadav (Farm Laborer)'
+        ? { name: 'Ramesh Yadav', age: 38, gender: 'male', mobile: '98XXXX1122', address: 'Rampur, Bihar' }
         : type === 'urban'
-          ? 'Smt. Lakshmi Devi (Senior Citizen)'
-          : 'Anita Sharma';
-    const pAge = type === 'rural' ? 38 : type === 'urban' ? 68 : 29;
+          ? { name: 'Lakshmi Devi', age: 68, gender: 'female', mobile: '99XXXX3344', address: 'Indiranagar, Bengaluru' }
+          : { name: 'Anita Sharma', age: 29, gender: 'female', mobile: '97XXXX5566', address: 'Local area' };
 
     const simAcoustics: AcousticMetrics =
       type === 'rural'
@@ -157,8 +173,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
             };
 
     setContextMode(mode);
-    setPatientName(pName);
-    setAge(pAge);
+    setProfile((p) => ({ ...p, ...demoProfile }));
     setTranscript(sample.native);
     setCustomText(sample.native);
     setAcousticMetrics(simAcoustics);
@@ -170,14 +185,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
           : 'Scenario 3: Routine Home Care'
     );
 
-    handleSubmitTriage(
-      sample.native,
-      sample.english,
-      simAcoustics,
-      mode,
-      pName,
-      pAge
-    );
+    handleSubmitTriage(sample.native, sample.english, simAcoustics, mode, demoProfile);
   };
 
   const activeText = transcript || customText;
@@ -344,28 +352,56 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
         )}
       </div>
 
+      {/* Patient profile */}
+      <div className="ds-subpanel p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="text-sm font-semibold text-[var(--color-text)]">Patient information</div>
+            <div className="text-xs text-[var(--color-text-muted)]">Add your details so the clinic can identify and contact you.</div>
+          </div>
+          <button type="button" onClick={() => setShowProfile((v) => !v)} className="text-xs font-semibold text-[var(--color-primary)] hover:underline">
+            {showProfile ? 'Hide' : 'Edit'}
+          </button>
+        </div>
+        {showProfile && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="text-xs text-[var(--color-text-muted)]">Full name *
+              <input value={profile.name} onChange={(e) => updateProfile({ name: e.target.value })} placeholder="Your full name" className="mt-1 w-full bg-white border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:outline-none" />
+            </label>
+            <label className="text-xs text-[var(--color-text-muted)]">Age
+              <input type="number" min={0} max={120} value={profile.age || ''} onChange={(e) => updateProfile({ age: Number(e.target.value) || 0 })} placeholder="Age" className="mt-1 w-full bg-white border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:outline-none" />
+            </label>
+            <label className="text-xs text-[var(--color-text-muted)]">Gender
+              <select value={profile.gender} onChange={(e) => updateProfile({ gender: e.target.value as Gender })} className="mt-1 w-full bg-white border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:outline-none">
+                <option value="">Select</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option><option value="prefer_not_to_say">Prefer not to say</option>
+              </select>
+            </label>
+            <label className="text-xs text-[var(--color-text-muted)]">Mobile number
+              <input value={profile.mobile} onChange={(e) => updateProfile({ mobile: e.target.value })} placeholder="+91 XXXXX XXXXX" inputMode="tel" className="mt-1 w-full bg-white border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:outline-none" />
+            </label>
+            <label className="text-xs text-[var(--color-text-muted)]">Email (optional)
+              <input value={profile.email} onChange={(e) => updateProfile({ email: e.target.value })} placeholder="name@example.com" inputMode="email" className="mt-1 w-full bg-white border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:outline-none" />
+            </label>
+            <label className="text-xs text-[var(--color-text-muted)]">Emergency contact
+              <input value={profile.emergencyContact} onChange={(e) => updateProfile({ emergencyContact: e.target.value })} placeholder="Name / phone" className="mt-1 w-full bg-white border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:outline-none" />
+            </label>
+            <label className="text-xs text-[var(--color-text-muted)] sm:col-span-2">Address / area
+              <input value={profile.address} onChange={(e) => updateProfile({ address: e.target.value })} placeholder="Village, city, landmark" className="mt-1 w-full bg-white border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:outline-none" />
+            </label>
+            <label className="text-xs text-[var(--color-text-muted)] sm:col-span-2">Medical notes (optional)
+              <textarea value={profile.notes} onChange={(e) => updateProfile({ notes: e.target.value })} rows={2} placeholder="Allergies, conditions, medications..." className="mt-1 w-full bg-white border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:outline-none" />
+            </label>
+          </div>
+        )}
+        {!showProfile && profile.name && (
+          <div className="text-xs text-[var(--color-text-muted)]">{profile.name}{profile.age ? `, ${profile.age}y` : ''}{profile.mobile ? ` • ${profile.mobile}` : ''}{profile.address ? ` • ${profile.address}` : ''}</div>
+        )}
+      </div>
+
       {/* Transcript / Fallback Input */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--color-text-muted)]">
           <span className="font-medium">{t('patient.captured')}</span>
-          <div className="flex items-center gap-2 text-xs text-[var(--color-text-subtle)]">
-            <input
-              value={patientName}
-              onChange={(e) => setPatientName(e.target.value)}
-              aria-label="Patient name"
-              className="w-36 bg-white border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-[var(--color-text)] focus:outline-none"
-            />
-            <input
-              type="number"
-              min={1}
-              max={120}
-              value={age}
-              onChange={(e) => setAge(Number(e.target.value) || 0)}
-              aria-label="Patient age"
-              className="w-16 bg-white border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-[var(--color-text)] focus:outline-none"
-            />
-            <span>yrs</span>
-          </div>
         </div>
         <div className="flex gap-3">
           <textarea

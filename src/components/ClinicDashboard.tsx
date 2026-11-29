@@ -97,10 +97,19 @@ export function ClinicDashboard({ reports, smsLogs, onUpdateStatus }: ClinicDash
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--color-border)] pb-3">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-base font-semibold text-[var(--color-text)]">{activeReport.patientName} ({activeReport.age}y)</span>
+                    <span className="text-base font-semibold text-[var(--color-text)]">{activeReport.patientName}{activeReport.age ? ` (${activeReport.age}y)` : ''}</span>
                     <span className="text-xs text-[var(--color-text-subtle)]">#{activeReport.id}</span>
                   </div>
                   <div className="text-sm text-[var(--color-text-muted)] mt-0.5">Routed to: <span className="text-[var(--color-info)] font-medium">{activeReport.routingTarget}</span></div>
+                  {(activeReport.mobile || activeReport.gender || activeReport.address || activeReport.emergencyContact) && (
+                    <div className="mt-2 text-xs text-[var(--color-text-muted)] space-y-0.5">
+                      {activeReport.mobile && <div>Mobile: <span className="text-[var(--color-text)]">{activeReport.mobile}</span></div>}
+                      {activeReport.gender && <div>Gender: <span className="text-[var(--color-text)] capitalize">{activeReport.gender.replaceAll('_', ' ')}</span></div>}
+                      {activeReport.address && <div>Address: <span className="text-[var(--color-text)]">{activeReport.address}</span></div>}
+                      {activeReport.emergencyContact && <div>Emergency contact: <span className="text-[var(--color-text)]">{activeReport.emergencyContact}</span></div>}
+                      {activeReport.notes && <div>Notes: <span className="text-[var(--color-text)]">{activeReport.notes}</span></div>}
+                    </div>
+                  )}
                 </div>
                 <span className="px-2.5 py-1 rounded-lg bg-[var(--color-surface-soft)] border border-[var(--color-border)] text-xs font-semibold uppercase text-[var(--color-primary)]">{activeReport.status}</span>
               </div>
