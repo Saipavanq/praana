@@ -81,6 +81,7 @@ export interface TriageReport {
   englishTranslation: string;
   symptoms: ExtractedSymptom[];
   acousticMetrics: AcousticMetrics;
+  usedVoice?: boolean;
   triageLevel: TriageLevel;
   riskScore: number;
   triageRationale: string;

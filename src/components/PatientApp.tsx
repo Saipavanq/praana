@@ -153,6 +153,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
       englishTranslation: overrideEnglish,
       acousticMetrics: overrideAcoustics ?? acousticMetrics,
       gpsLocation: gpsLocation ?? undefined,
+      usedVoice: !!(overrideAcoustics || isListening || transcript.trim()),
     });
 
     onNewReport(report);

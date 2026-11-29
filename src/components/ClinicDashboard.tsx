@@ -115,14 +115,14 @@ export function ClinicDashboard({ reports, smsLogs, onUpdateStatus }: ClinicDash
               </div>
 
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-subtle)] mb-2 flex items-center gap-1.5"><Stethoscope className="w-4 h-4 text-[var(--color-info)]" />Symptoms & voice signs</div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-subtle)] mb-2 flex items-center gap-1.5"><Stethoscope className="w-4 h-4 text-[var(--color-info)]" />{activeReport.usedVoice ? 'Symptoms & voice signs' : 'Symptoms'}</div>
                 <div className="flex flex-wrap gap-1.5">
                   {activeReport.symptoms.map((s, i) => (
                     <span key={i} className={`px-2 py-1 rounded-lg text-xs font-medium border ${s.severity === 'high' ? 'bg-[var(--color-critical-soft)] border-[var(--color-border)] text-[var(--color-critical)]' : s.severity === 'moderate' ? 'bg-[var(--color-urgent-soft)] border-[var(--color-border)] text-[var(--color-urgent)]' : 'bg-[var(--color-surface-soft)] border-[var(--color-border)] text-[var(--color-text-muted)]'}`}>
                       {s.label} ({Math.round(s.confidence * 100)}%)
                     </span>
                   ))}
-                  {activeReport.acousticMetrics.cues.map((cue, idx) => (
+                  {activeReport.usedVoice && activeReport.acousticMetrics.cues.map((cue, idx) => (
                     <span key={`cue-${idx}`} className="px-2 py-1 rounded-lg text-xs font-medium bg-[var(--color-violet-soft)] border border-[var(--color-border)] text-[var(--color-violet)] flex items-center gap-1"><Volume2 className="w-3 h-3" />{cue}</span>
                   ))}
                 </div>

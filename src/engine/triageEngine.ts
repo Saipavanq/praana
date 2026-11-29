@@ -197,6 +197,7 @@ export function runTriageEngine(params: {
   englishTranslation?: string;
   acousticMetrics: AcousticMetrics;
   gpsLocation?: GpsLocation;
+  usedVoice?: boolean;
 }): TriageReport {
   const {
     patientName,
@@ -213,6 +214,7 @@ export function runTriageEngine(params: {
     englishTranslation,
     acousticMetrics,
     gpsLocation,
+    usedVoice,
   } = params;
 
   const dialectCfg = DIALECTS[dialect];
@@ -331,6 +333,7 @@ export function runTriageEngine(params: {
       (dialect === 'en-IN' ? rawTranscript : `[Auto-translated from ${dialectCfg.label}] ${rawTranscript}`),
     symptoms,
     acousticMetrics,
+    usedVoice,
     triageLevel,
     riskScore,
     triageRationale,
