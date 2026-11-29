@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -55,6 +55,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
   const [gps, setGps] = useState<GpsLocation | null>(null);
   const [gpsStatus, setGpsStatus] = useState<'idle' | 'locating' | 'ready' | 'error'>('idle');
   const [gpsError, setGpsError] = useState<string | null>(null);
+  const skipDetectRef = useRef(false);
   const { t, lang, autoDetect, setLang, detectedLang, setDetectedLang } = useLanguage();
 
   useEffect(() => { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch {} }, [profile]);
@@ -96,6 +97,10 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
 
   useEffect(() => {
     if (!autoDetect) return;
+    if (skipDetectRef.current) {
+      skipDetectRef.current = false;
+      return;
+    }
     const detected = detectLanguageFromText(transcript);
     if (detected) {
       setDetectedLang(detected);
@@ -207,6 +212,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
 
     setContextMode(mode);
     setProfile((p) => ({ ...p, ...demoProfile }));
+    skipDetectRef.current = true;
     setTranscript(sample.native);
     setCustomText(sample.native);
     setAcousticMetrics(simAcoustics);
