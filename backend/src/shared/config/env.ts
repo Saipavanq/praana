@@ -11,6 +11,7 @@ const envSchema = z.object({
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  GOOGLE_MAPS_API_KEY: z.string().optional(),
 }).superRefine((val, ctx) => {
   if (val.NODE_ENV === 'production') {
     if (val.JWT_SECRET === 'dev-secret-change-me-now' || val.JWT_SECRET.length < 32) {

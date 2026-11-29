@@ -1,3 +1,5 @@
+import { env } from '../../../shared/config/env.js';
+
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
@@ -110,6 +112,45 @@ out center 40;`.trim();
   throw lastError || new Error('Overpass request failed');
 }
 
+async function fetchNearbyGoogle(lat: number, lng: number, radiusM: number): Promise<MedicalPlace[]> {
+  const apiKey = env.GOOGLE_MAPS_API_KEY;
+  if (!apiKey) throw new Error('GOOGLE_MAPS_API_KEY not configured');
+  const types: Array<{ type: string; category: MedicalPlace['category'] }> = [
+    { type: 'hospital', category: 'hospital' },
+    { type: 'doctor', category: 'clinic' },
+    { type: 'pharmacy', category: 'pharmacy' },
+  ];
+  const dedup = new Map<string, MedicalPlace>();
+  for (const t of types) {
+    const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${radiusM}&type=${t.type}&key=${apiKey}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timeout));
+    if (!res.ok) continue;
+    const data = await res.json() as any;
+    for (const p of data.results || []) {
+      const plat = p.geometry?.location?.lat;
+      const plng = p.geometry?.location?.lng;
+      if (!validLatLng(plat, plng)) continue;
+      const id = `g-${p.place_id}`;
+      if (dedup.has(id)) continue;
+      dedup.set(id, {
+        id,
+        name: p.name || t.category,
+        category: t.category,
+        lat: plat,
+        lng: plng,
+        address: p.vicinity || p.formatted_address || '',
+        phone: '',
+        openingHours: p.opening_hours?.open_now ? 'Open now' : '',
+        distanceKm: Number(haversineKm(lat, lng, plat, plng).toFixed(3)),
+      });
+    }
+  }
+  if (!dedup.size) throw new Error('No Google results');
+  return Array.from(dedup.values()).sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 30);
+}
+
 export async function fetchNearbyMedical(lat: number, lng: number, radiusM = DEFAULT_RADIUS_M): Promise<{ source: 'cache' | 'live' | 'stale-cache'; facilities: MedicalPlace[] }> {
   const k = key(lat, lng, radiusM);
   const cached = getCached(k);
@@ -120,7 +161,13 @@ export async function fetchNearbyMedical(lat: number, lng: number, radiusM = DEF
 
   const promise = (async () => {
     try {
-      const facilities = await fetchLiveNearby(lat, lng, radiusM);
+      let facilities: MedicalPlace[];
+      if (env.GOOGLE_MAPS_API_KEY) {
+        try { facilities = await fetchNearbyGoogle(lat, lng, radiusM); }
+        catch { facilities = await fetchLiveNearby(lat, lng, radiusM); }
+      } else {
+        facilities = await fetchLiveNearby(lat, lng, radiusM);
+      }
       setCache(k, facilities);
       return { source: 'live' as const, facilities };
     } catch (err) {
@@ -133,8 +180,6 @@ export async function fetchNearbyMedical(lat: number, lng: number, radiusM = DEF
   })();
 
   inflight.set(k, promise);
-
-  // If we have stale data, return it immediately while refreshing in background.
   if (cached && !cached.fresh) {
     void promise.catch(() => {});
     return { source: 'stale-cache', facilities: cached.data };
