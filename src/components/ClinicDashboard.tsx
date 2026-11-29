@@ -115,7 +115,7 @@ export function ClinicDashboard({ reports, smsLogs, onUpdateStatus }: ClinicDash
               </div>
 
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-subtle)] mb-2 flex items-center gap-1.5"><Stethoscope className="w-4 h-4 text-[var(--color-info)]" />NLP-extracted symptoms & acoustic biomarkers</div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-subtle)] mb-2 flex items-center gap-1.5"><Stethoscope className="w-4 h-4 text-[var(--color-info)]" />Symptoms & voice signs</div>
                 <div className="flex flex-wrap gap-1.5">
                   {activeReport.symptoms.map((s, i) => (
                     <span key={i} className={`px-2 py-1 rounded-lg text-xs font-medium border ${s.severity === 'high' ? 'bg-[var(--color-critical-soft)] border-[var(--color-border)] text-[var(--color-critical)]' : s.severity === 'moderate' ? 'bg-[var(--color-urgent-soft)] border-[var(--color-border)] text-[var(--color-urgent)]' : 'bg-[var(--color-surface-soft)] border-[var(--color-border)] text-[var(--color-text-muted)]'}`}>
@@ -135,7 +135,7 @@ export function ClinicDashboard({ reports, smsLogs, onUpdateStatus }: ClinicDash
               </div>
 
               <div className="text-sm text-[var(--color-text-muted)] bg-[var(--color-surface-soft)] border border-[var(--color-border)] rounded-xl p-3">
-                <span className="font-semibold text-[var(--color-text)]">Triage rationale: </span>{activeReport.triageRationale}
+                <span className="font-semibold text-[var(--color-text)]">Why this needs attention: </span>{activeReport.triageRationale}
               </div>
 
               {activeReport.gpsLocation && (
@@ -152,9 +152,9 @@ export function ClinicDashboard({ reports, smsLogs, onUpdateStatus }: ClinicDash
               )}
 
               <div className="flex flex-wrap gap-2 pt-1">
-                <button onClick={() => onUpdateStatus(activeReport.id, 'acknowledged', 'PHC doctor notified & triage bay prepared for arrival.')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--color-urgent-soft)] hover:opacity-90 text-[var(--color-urgent)] border border-[var(--color-border)] text-xs font-semibold transition"><Activity className="w-3.5 h-3.5" />Acknowledge</button>
-                <button onClick={() => onUpdateStatus(activeReport.id, 'dispatched', '108 emergency unit dispatched to live GPS coordinates.')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--color-critical-soft)] hover:opacity-90 text-[var(--color-critical)] border border-[var(--color-border)] text-xs font-semibold transition"><Ambulance className="w-3.5 h-3.5" />Dispatch EMS</button>
-                <button onClick={() => onUpdateStatus(activeReport.id, 'resolved', 'Patient received and stabilized. Follow-up active.')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--color-routine-soft)] hover:opacity-90 text-[var(--color-routine)] border border-[var(--color-border)] text-xs font-semibold transition"><CheckCircle className="w-3.5 h-3.5" />Mark handled</button>
+                <button onClick={() => onUpdateStatus(activeReport.id, 'acknowledged', 'Care team notified and preparing for arrival.')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--color-urgent-soft)] hover:opacity-90 text-[var(--color-urgent)] border border-[var(--color-border)] text-xs font-semibold transition"><Activity className="w-3.5 h-3.5" />Received</button>
+                <button onClick={() => onUpdateStatus(activeReport.id, 'dispatched', 'Emergency help sent to live location.')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--color-critical-soft)] hover:opacity-90 text-[var(--color-critical)] border border-[var(--color-border)] text-xs font-semibold transition"><Ambulance className="w-3.5 h-3.5" />Send Ambulance</button>
+                <button onClick={() => onUpdateStatus(activeReport.id, 'resolved', 'Patient received care. Follow-up active.')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--color-routine-soft)] hover:opacity-90 text-[var(--color-routine)] border border-[var(--color-border)] text-xs font-semibold transition"><CheckCircle className="w-3.5 h-3.5" />Done</button>
               </div>
             </div>
           ) : (
@@ -186,7 +186,7 @@ export function ClinicDashboard({ reports, smsLogs, onUpdateStatus }: ClinicDash
 
       <div className="flex items-center gap-2 text-xs text-[var(--color-text-subtle)]">
         <ShieldAlert className="w-4 h-4" />
-        <span>Decision-support triage summary only — formal clinical assessment performed by attending medical staff.</span>
+        <span>Care guidance only — not a medical diagnosis. A doctor or nurse should make the final medical decision.</span>
       </div>
     </section>
   );

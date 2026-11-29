@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  Activity,
   AlertTriangle,
   CheckCircle2,
   Clock,
@@ -469,7 +468,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
         </div>
       </div>
 
-      {/* Patient Triage Result & Spoken Guidance */}
+      {/* Care result & spoken guidance */}
       {latestPatientReport && (
         <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-elev)] p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -479,14 +478,14 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
               ) : latestPatientReport.triageLevel === 'URGENT' ? (
                 <AlertTriangle className="w-5 h-5 text-[var(--color-urgent)]" />
               ) : (
-                <Activity className="w-5 h-5 text-[var(--color-routine)]" />
+                <CheckCircle2 className="w-5 h-5 text-[var(--color-routine)]" />
               )}
               <span className={`text-sm font-bold tracking-wide ${
                 latestPatientReport.triageLevel === 'CRITICAL' ? 'text-[var(--color-critical)]'
                 : latestPatientReport.triageLevel === 'URGENT' ? 'text-[var(--color-urgent)]'
                 : 'text-[var(--color-routine)]'
               }`}>
-                {latestPatientReport.triageLevel} {t('patient.priority')}
+                {latestPatientReport.triageLevel === 'CRITICAL' ? 'Emergency' : latestPatientReport.triageLevel === 'URGENT' ? 'Urgent' : 'Normal'} {t('patient.priority')}
               </span>
             </div>
             <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[var(--color-surface-soft)] border border-[var(--color-border)] text-[var(--color-text-muted)]">

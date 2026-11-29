@@ -320,12 +320,12 @@ export function App() {
           <div className="ds-panel p-5 sm:p-6">
             <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-5">
               <div>
-                <p className="text-xs font-semibold tracking-[0.08em] uppercase text-[var(--color-primary)] mb-2">Voice-first care support</p>
+                <p className="text-xs font-semibold tracking-[0.08em] uppercase text-[var(--color-primary)] mb-2">Voice-first care help</p>
                 <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--color-text)] tracking-tight max-w-3xl">
-                  Simple triage and care routing for everyday healthcare
+                  Simple care help in your language
                 </h2>
                 <p className="text-sm sm:text-base text-[var(--color-text-muted)] mt-2 max-w-3xl leading-relaxed">
-                  PRAANA captures symptoms in local language, highlights distress signals, and prepares a clear summary for clinics, pharmacies, and emergency routing. It supports decisions and does not replace a medical diagnosis.
+                  Tell PRAANA how you feel by speaking or typing. It helps you understand urgency, find nearby care, and share important details. It gives guidance only and is not a medical diagnosis.
                 </p>
               </div>
               <div className="inline-flex items-center gap-2 text-xs text-[var(--color-text-muted)] px-3 py-2 rounded-lg bg-[var(--color-surface-soft)] border border-[var(--color-border)]">
