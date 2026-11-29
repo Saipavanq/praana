@@ -25,11 +25,13 @@ import { runTriageEngine } from '../engine/triageEngine';
 import { useVoiceIntake } from '../hooks/useVoiceIntake';
 import { useLanguage } from '../i18n/LanguageContext';
 import { detectLanguageFromText, UI_LANGUAGES } from '../i18n/translations';
+import { getCurrentPosition, reverseGeocode } from '../lib/location';
 import type {
   AcousticMetrics,
   ContextMode,
   DialectCode,
   Gender,
+  GpsLocation,
   PatientProfile,
   TriageReport,
 } from '../types';
@@ -51,10 +53,30 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
   const [customText, setCustomText] = useState('');
   const [activeScenarioLabel, setActiveScenarioLabel] = useState<string | null>(null);
   const [showProfile, setShowProfile] = useState(true);
+  const [gps, setGps] = useState<GpsLocation | null>(null);
+  const [gpsStatus, setGpsStatus] = useState<'idle' | 'locating' | 'ready' | 'error'>('idle');
+  const [gpsError, setGpsError] = useState<string | null>(null);
   const { t, lang, autoDetect, setLang, detectedLang, setDetectedLang } = useLanguage();
 
   useEffect(() => { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch {} }, [profile]);
   const updateProfile = (patch: Partial<PatientProfile>) => setProfile((p) => ({ ...p, ...patch }));
+
+  const captureGps = async () => {
+    setGpsStatus('locating'); setGpsError(null);
+    try {
+      const pos = await getCurrentPosition();
+      const resolved = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+      setGps({ lat: pos.coords.latitude, lng: pos.coords.longitude, address: resolved.displayName || resolved.address, landmark: resolved.address || '' });
+      setGpsStatus('ready');
+    } catch (e) {
+      setGpsStatus('error');
+      setGpsError(e instanceof GeolocationPositionError
+        ? e.code === e.PERMISSION_DENIED ? 'Location permission denied. Allow GPS for accurate live location.' : 'Could not get GPS location. Please retry.'
+        : 'Could not get GPS location.');
+    }
+  };
+
+  useEffect(() => { captureGps(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const {
     isListening,
@@ -93,7 +115,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
     }
   };
 
-  const handleSubmitTriage = (
+  const handleSubmitTriage = async (
     overrideText?: string,
     overrideEnglish?: string,
     overrideAcoustics?: AcousticMetrics,
@@ -106,6 +128,16 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
     if (!p.name.trim()) { setShowProfile(true); return; }
 
     if (isListening) stopListening();
+
+    let gpsLocation = gps;
+    if (!gpsLocation) {
+      try {
+        const pos = await getCurrentPosition();
+        const resolved = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+        gpsLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude, address: resolved.displayName || resolved.address, landmark: resolved.address || '' };
+        setGps(gpsLocation); setGpsStatus('ready');
+      } catch { /* submit without fake GPS */ }
+    }
 
     const report = runTriageEngine({
       patientName: p.name.trim(),
@@ -121,6 +153,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
       rawTranscript: raw.trim(),
       englishTranslation: overrideEnglish,
       acousticMetrics: overrideAcoustics ?? acousticMetrics,
+      gpsLocation: gpsLocation ?? undefined,
     });
 
     onNewReport(report);
@@ -185,7 +218,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
           : 'Scenario 3: Routine Home Care'
     );
 
-    handleSubmitTriage(sample.native, sample.english, simAcoustics, mode, demoProfile);
+    void handleSubmitTriage(sample.native, sample.english, simAcoustics, mode, demoProfile);
   };
 
   const activeText = transcript || customText;
@@ -354,6 +387,17 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
 
       {/* Patient profile */}
       <div className="ds-subpanel p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border)] pb-3">
+          <div className="text-sm">
+            <div className="font-semibold text-[var(--color-text)]">Live location</div>
+            <div className="text-xs text-[var(--color-text-muted)]">
+              {gpsStatus === 'locating' ? 'Capturing GPS…' : gps ? `${gps.address} (${gps.lat.toFixed(4)}, ${gps.lng.toFixed(4)})` : gpsError || 'GPS not captured. Accurate live location requires permission.'}
+            </div>
+          </div>
+          <button type="button" onClick={captureGps} disabled={gpsStatus === 'locating'} className="shrink-0 px-3 py-1.5 rounded-lg border border-[var(--color-border)] bg-white text-xs font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-soft)] disabled:opacity-60">
+            {gpsStatus === 'locating' ? 'Locating…' : gps ? 'Refresh GPS' : 'Use GPS'}
+          </button>
+        </div>
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-sm font-semibold text-[var(--color-text)]">Patient information</div>

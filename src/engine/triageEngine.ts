@@ -337,15 +337,7 @@ export function runTriageEngine(params: {
     routingTarget,
     etaMinutes,
     smsMessage,
-    gpsLocation:
-      contextMode === 'urban' || triageLevel === 'CRITICAL'
-        ? gpsLocation ?? {
-            lat: 12.9716,
-            lng: 77.5946,
-            address: '42, Indiranagar 100ft Rd, Metro Sector 4',
-            landmark: 'Near Metro Pillar 118',
-          }
-        : undefined,
+    gpsLocation,
     spokenGuidanceNative: guidance.native,
     spokenGuidanceEnglish: guidance.english,
     guidanceSteps: guidance.steps,
