@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BedDouble,
@@ -16,10 +16,13 @@ import {
   Star,
   Truck,
 } from 'lucide-react';
+import { io, type Socket } from 'socket.io-client';
 import { haversineKm } from '../data/facilities';
 import { useLanguage } from '../i18n/LanguageContext';
-import { fetchNearbyPlaces, getCurrentPosition, reverseGeocode, type LivePlace, type ResolvedLocation } from '../lib/location';
+import { API_BASE } from '../lib/api';
+import { clearWatch, fetchNearbyPlaces, fetchRoute, getCurrentPosition, reverseGeocode, watchPosition, type LivePlace, type ResolvedLocation } from '../lib/location';
 import type { Facility } from '../types';
+import { LiveLocationMap } from './LiveLocationMap';
 
 interface NearbyHospitalsProps {
   onRoute: (facility: Facility, distanceKm: number, etaMin: number) => void;
@@ -72,42 +75,94 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
   const [sortBy, setSortBy] = useState<'distance' | 'capability'>('distance');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [routedId, setRoutedId] = useState<string | null>(null);
+  const [routeGeometry, setRouteGeometry] = useState<any | null>(null);
+  const [activeUsers, setActiveUsers] = useState(1);
+  const watchIdRef = useRef<number>(-1);
+  const socketRef = useRef<Socket | null>(null);
+  const lastEmitRef = useRef(0);
+  const lastMedicalRef = useRef<{ at: number; lat: number; lng: number } | null>(null);
 
-  const locate = async () => {
-    setLoadingGps(true);
-    setError(null);
+  const loadMedical = async (lat: number, lng: number, force = false) => {
+    const last = lastMedicalRef.current;
+    const movedM = last ? haversineKm({ lat, lng }, { lat: last.lat, lng: last.lng }) * 1000 : Infinity;
+    if (!force && last && Date.now() - last.at < 20000 && movedM < 200) return;
+    lastMedicalRef.current = { at: Date.now(), lat, lng };
+    setLoadingPlaces((prev) => prev || places.length === 0);
     try {
-      const gp = await getCurrentPosition();
-      const lat = gp.coords.latitude;
-      const lng = gp.coords.longitude;
-      setPos({ lat, lng });
-      const resolved = await reverseGeocode(lat, lng);
-      setLocation(resolved);
-      setLoadingPlaces(true);
-      try {
-        const nearby = await fetchNearbyPlaces(lat, lng, 8000);
-        setPlaces(nearby);
-        if (nearby.length === 0) setError('No nearby facilities found in map data for this area. Try again or broaden search.');
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Could not load nearby facilities.');
-      } finally {
-        setLoadingPlaces(false);
-      }
+      const nearby = await fetchNearbyPlaces(lat, lng, 3000);
+      setPlaces(nearby);
+      if (nearby.length === 0) setError('No nearby hospitals, clinics, or pharmacies found in this area.');
     } catch (e) {
-      const msg = e instanceof GeolocationPositionError
-        ? e.code === e.PERMISSION_DENIED
-          ? 'Location permission denied. Please allow location access to find nearby care.'
-          : e.code === e.TIMEOUT
-            ? 'Location request timed out. Please retry.'
-            : 'Could not get your location.'
-        : e instanceof Error ? e.message : 'Could not get your location.';
-      setError(msg);
+      if (places.length === 0) setError(e instanceof Error ? e.message : 'Could not load nearby facilities.');
     } finally {
-      setLoadingGps(false);
+      setLoadingPlaces(false);
     }
   };
 
-  useEffect(() => { locate(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const applyPosition = async (gp: GeolocationPosition, isInitial: boolean) => {
+    const lat = gp.coords.latitude;
+    const lng = gp.coords.longitude;
+    const next = { lat, lng };
+    setPos(next);
+    setLoadingGps(false);
+    setError(null);
+    if (isInitial) {
+      reverseGeocode(lat, lng).then(setLocation).catch(() => {});
+      void loadMedical(lat, lng, true);
+    } else {
+      void loadMedical(lat, lng, false);
+    }
+    const now = Date.now();
+    if (now - lastEmitRef.current >= 1000) {
+      lastEmitRef.current = now;
+      socketRef.current?.emit('location:update', { lat, lng, heading: gp.coords.heading });
+    }
+  };
+
+  const locate = () => {
+    setLoadingGps(true);
+    setError(null);
+    if (watchIdRef.current >= 0) { clearWatch(watchIdRef.current); watchIdRef.current = -1; }
+
+    getCurrentPosition({ enableHighAccuracy: false, maximumAge: 10000, timeout: 10000 })
+      .then((p) => applyPosition(p, true))
+      .catch((e) => {
+        const msg = e instanceof GeolocationPositionError
+          ? e.code === e.PERMISSION_DENIED ? 'Location permission denied. Please allow location access.'
+            : e.code === e.TIMEOUT ? 'Location request timed out. Retrying with live GPS…'
+            : 'Could not get your location.'
+          : 'Could not get your location.';
+        setError(msg);
+      });
+
+    watchIdRef.current = watchPosition(
+      (p) => applyPosition(p, false),
+      (e) => {
+        const msg = e instanceof GeolocationPositionError
+          ? e.code === e.PERMISSION_DENIED ? 'Location permission denied. Please allow location access.'
+            : e.code === e.TIMEOUT ? 'GPS timeout. Retrying…'
+            : 'GPS position unavailable.'
+          : 'Unable to read your location.';
+        setError(msg);
+        setLoadingGps(false);
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
+    );
+  };
+
+  useEffect(() => {
+    const socket = io(API_BASE, { transports: ['websocket', 'polling'] });
+    socketRef.current = socket;
+    socket.on('users:snapshot', (users: any[]) => setActiveUsers(Math.max(1, Array.isArray(users) ? users.length + 1 : 1)));
+    socket.on('user:location', () => setActiveUsers((n) => Math.max(1, n)));
+    socket.on('user:offline', () => setActiveUsers((n) => Math.max(1, n - 1)));
+    locate();
+    return () => {
+      if (watchIdRef.current >= 0) clearWatch(watchIdRef.current);
+      socket.close();
+      socketRef.current = null;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const facilities = useMemo(() => {
     if (!pos) return [];
@@ -141,25 +196,16 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
   const nearestPharmacy = facilities.find((f) => f.category === 'pharmacy');
   const open24x7 = facilities.filter((f) => f.open24x7).length;
 
-  const handleRoute = (f: Facility & { distanceKm: number; etaMin: number }) => {
+  const handleRoute = async (f: Facility & { distanceKm: number; etaMin: number }) => {
     setRoutedId(f.id);
     onRoute(f, f.distanceKm, f.etaMin);
+    if (pos) {
+      const route = await fetchRoute(pos, { lat: f.lat, lng: f.lng });
+      if (route?.geometry) setRouteGeometry(route.geometry);
+    }
   };
 
-  // Map projection
-  const mapW = 420; const mapH = 300; const pad = 34;
-  const allPoints = [...facilities.map((f) => ({ lat: f.lat, lng: f.lng })), ...(pos ? [pos] : [])];
-  const minLat = Math.min(...allPoints.map((p) => p.lat), pos?.lat ?? 0);
-  const maxLat = Math.max(...allPoints.map((p) => p.lat), pos?.lat ?? 0);
-  const minLng = Math.min(...allPoints.map((p) => p.lng), pos?.lng ?? 0);
-  const maxLng = Math.max(...allPoints.map((p) => p.lng), pos?.lng ?? 0);
-  const spanLat = Math.max(maxLat - minLat, 0.005);
-  const spanLng = Math.max(maxLng - minLng, 0.005);
-  const project = (lat: number, lng: number) => ({
-    x: pad + ((lng - minLng) / spanLng) * (mapW - pad * 2),
-    y: pad + ((maxLat - lat) / spanLat) * (mapH - pad * 2),
-  });
-  const patientXY = pos ? project(pos.lat, pos.lng) : { x: mapW / 2, y: mapH / 2 };
+  // Leaflet live map is rendered via LiveLocationMap.
 
   return (
     <section aria-label={t('nearby.title')} className="ds-panel flex flex-col gap-5 p-4 sm:p-6">
@@ -218,34 +264,16 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-5 space-y-2">
           <div className="relative ds-subpanel rounded-2xl overflow-hidden">
-            <svg viewBox={`0 0 ${mapW} ${mapH}`} className="w-full h-auto block" role="img" aria-label="Map of nearby health facilities">
-              <defs><radialGradient id="mapGlow" cx="50%" cy="50%" r="60%"><stop offset="0%" stopColor="#0f172a" /><stop offset="100%" stopColor="#020617" /></radialGradient></defs>
-              <rect width={mapW} height={mapH} fill="url(#mapGlow)" />
-              {Array.from({ length: 9 }).map((_, i) => <line key={`v${i}`} x1={(mapW / 9) * i} y1={0} x2={(mapW / 9) * i} y2={mapH} stroke="#1e293b" strokeWidth="0.6" />)}
-              {Array.from({ length: 7 }).map((_, i) => <line key={`h${i}`} x1={0} y1={(mapH / 7) * i} x2={mapW} y2={(mapH / 7) * i} stroke="#1e293b" strokeWidth="0.6" />)}
-              {selected && pos && <path d={`M ${patientXY.x} ${patientXY.y} L ${project(selected.lat, selected.lng).x} ${project(selected.lat, selected.lng).y}`} stroke="#34d399" strokeWidth="1.6" strokeDasharray="5 4" />}
-              {pos && <>
-                <circle cx={patientXY.x} cy={patientXY.y} r="16" fill="#34d399" opacity="0.15" />
-                <circle cx={patientXY.x} cy={patientXY.y} r="9" fill="#34d399" opacity="0.25" />
-                <circle cx={patientXY.x} cy={patientXY.y} r="5" fill="#34d399" stroke="#022c22" strokeWidth="2" />
-                <text x={patientXY.x} y={patientXY.y - 14} textAnchor="middle" fill="#6ee7b7" fontSize="8" fontWeight="700">YOU</text>
-              </>}
-              {facilities.map((f) => {
-                const p = project(f.lat, f.lng);
-                const style = TYPE_STYLES[f.type] || TYPE_STYLES.Hospital;
-                const isSelected = selected?.id === f.id;
-                return (
-                  <g key={f.id} onClick={() => setSelectedId(f.id)} className="cursor-pointer">
-                    {isSelected && <circle cx={p.x} cy={p.y} r="15" fill={style.dot} opacity="0.22" />}
-                    <circle cx={p.x} cy={p.y} r={isSelected ? 8 : 6} fill={style.dot} stroke="#020617" strokeWidth="2" />
-                    <text x={p.x} y={p.y + 3} textAnchor="middle" fill="#020617" fontSize="7" fontWeight="800">{f.category === 'pharmacy' ? 'Rx' : f.category === 'clinic' ? 'C' : 'H'}</text>
-                    {isSelected && <text x={p.x} y={p.y + 21} textAnchor="middle" fill="#e2e8f0" fontSize="7.5" fontWeight="600">{f.distanceKm.toFixed(1)} km</text>}
-                  </g>
-                );
-              })}
-            </svg>
+            <LiveLocationMap
+              userPos={pos}
+              facilities={facilities.map((f) => ({ id: f.id, name: f.name, category: f.category, lat: f.lat, lng: f.lng, address: f.address, distanceKm: f.distanceKm }))}
+              selectedId={selected?.id}
+              onSelect={setSelectedId}
+              routeGeometry={routeGeometry}
+              height={320}
+            />
             <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-white/95 border border-[var(--color-border)] text-[9px] text-[var(--color-text-subtle)]">
-              {places[0]?.source === 'google' ? 'Google Places' : places.length ? 'OpenStreetMap data' : 'Waiting for location'}
+              Satellite hybrid • {activeUsers} active user{activeUsers !== 1 ? 's' : ''}
             </div>
           </div>
 
@@ -335,7 +363,7 @@ export function NearbyHospitals({ onRoute, onOpenMedicines }: NearbyHospitalsPro
 
       <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-subtle)]">
         <Crosshair className="w-4 h-4" />
-        <span>Distances are calculated from your real GPS location. Places are loaded from {places[0]?.source === 'google' ? 'Google Maps' : 'OpenStreetMap'}; set `VITE_GOOGLE_MAPS_API_KEY` for Google Places/geocoding.</span>
+        <span>Distances are from your real GPS location. Live map uses Esri satellite + OSM labels; nearby places and routes use PRAANA backend (cached Overpass/OSRM) with free no-key services.</span>
       </div>
     </section>
   );

@@ -13,6 +13,7 @@ import { triageRouter } from './modules/triage/http/triage.routes.js';
 import { facilitiesRouter } from './modules/facilities/http/facilities.routes.js';
 import { medicinesRouter } from './modules/medicines/http/medicines.routes.js';
 import { ordersRouter } from './modules/orders/http/orders.routes.js';
+import { geoRouter } from './modules/geo/http/geo.routes.js';
 import { openapiSpec } from './openapi.js';
 import { prisma } from './shared/db/prisma.js';
 
@@ -42,6 +43,7 @@ export function createApp() {
   app.use('/api/v1/facilities', facilitiesRouter);
   app.use('/api/v1/medicines', medicinesRouter);
   app.use('/api/v1/orders', ordersRouter);
+  app.use('/api/v1/geo', geoRouter);
 
   app.use(notFound);
   app.use(errorHandler);

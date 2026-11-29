@@ -31,20 +31,42 @@ export interface LivePlace {
   source: 'osm' | 'google' | 'demo';
 }
 
+import { API_BASE } from './api';
+
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
 const OVERPASS = 'https://overpass-api.de/api/interpreter';
 
-export function getCurrentPosition(): Promise<GeolocationPosition> {
+export function getCurrentPosition(options?: PositionOptions): Promise<GeolocationPosition> {
   if (typeof navigator === 'undefined' || !navigator.geolocation) {
     return Promise.reject(new Error('Geolocation is not supported in this browser.'));
   }
   return new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
+    navigator.geolocation.getCurrentPosition(resolve, reject, options ?? {
       enableHighAccuracy: true,
       timeout: 15000,
       maximumAge: 0,
     });
   });
+}
+
+export function watchPosition(
+  onSuccess: PositionCallback,
+  onError?: PositionErrorCallback,
+  options?: PositionOptions,
+): number {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    onError?.({ code: 2, message: 'Geolocation not supported', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 } as GeolocationPositionError);
+    return -1;
+  }
+  return navigator.geolocation.watchPosition(onSuccess, onError, options ?? {
+    enableHighAccuracy: true,
+    timeout: 20000,
+    maximumAge: 0,
+  });
+}
+
+export function clearWatch(id: number) {
+  if (typeof navigator !== 'undefined' && navigator.geolocation && id >= 0) navigator.geolocation.clearWatch(id);
 }
 
 export async function reverseGeocode(lat: number, lng: number): Promise<ResolvedLocation> {
@@ -131,13 +153,50 @@ function inferServices(category: LivePlace['category'], tags: Record<string, str
 }
 
 export async function fetchNearbyPlaces(lat: number, lng: number, radiusM = 7000): Promise<LivePlace[]> {
+  // Prefer PRAANA backend (cached Overpass, no browser CORS issues)
+  try {
+    const url = `${API_BASE}/api/v1/geo/nearby?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}&radiusM=${Math.round(radiusM)}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal }).finally(() => clearTimeout(timeout));
+    if (res.ok) {
+      const data = await res.json();
+      const facilities = Array.isArray(data.facilities) ? data.facilities : [];
+      if (facilities.length) return facilities.map((f: any) => ({
+        id: String(f.id),
+        name: f.name || 'Medical Facility',
+        type: f.category === 'hospital' ? 'Hospital' : f.category === 'clinic' ? 'Clinic' : 'Pharmacy',
+        category: f.category,
+        lat: f.lat,
+        lng: f.lng,
+        address: f.address || 'Address unavailable',
+        phone: f.phone || '',
+        open24x7: /24\/7|24 hours/i.test(f.openingHours || ''),
+        services: inferServices(f.category, {}),
+        languages: [],
+        beds: 0,
+        icuBeds: 0,
+        capability: f.category === 'hospital' ? 3 : 2,
+        hasDelivery: f.category === 'pharmacy',
+        source: 'osm' as const,
+      }));
+    }
+  } catch { /* fall through */ }
+
   const gmapsKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
   if (gmapsKey) {
-    try {
-      return await fetchNearbyGoogle(lat, lng, radiusM, gmapsKey);
-    } catch { /* fallback to OSM */ }
+    try { return await fetchNearbyGoogle(lat, lng, radiusM, gmapsKey); } catch { /* fallback */ }
   }
   return fetchNearbyOverpass(lat, lng, radiusM);
+}
+
+export async function fetchRoute(from: GeoPoint, to: GeoPoint): Promise<{ distanceKm: number; durationMin: number; geometry: any } | null> {
+  try {
+    const url = `${API_BASE}/api/v1/geo/route?fromLat=${from.lat}&fromLng=${from.lng}&toLat=${to.lat}&toLng=${to.lng}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch { return null; }
 }
 
 async function fetchNearbyGoogle(lat: number, lng: number, radiusM: number, key: string): Promise<LivePlace[]> {

@@ -2,11 +2,13 @@ import { createApp } from './app.js';
 import { env } from './shared/config/env.js';
 import { logger } from './shared/logging/logger.js';
 import { prisma } from './shared/db/prisma.js';
+import { attachLiveLocation } from './modules/geo/http/live-location.js';
 
 const app = createApp();
 const server = app.listen(env.PORT, '0.0.0.0', () => {
   logger.info({ port: env.PORT, env: env.NODE_ENV }, 'PRAANA API listening');
 });
+attachLiveLocation(server);
 
 async function shutdown(signal: string) {
   logger.info({ signal }, 'Shutting down');

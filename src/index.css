@@ -252,6 +252,37 @@ textarea:focus-visible,
 }
 .animate-pulse-ring { animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; }
 
+/* Leaflet live map markers */
+.praana-user-marker, .praana-fac-icon { background: transparent; border: 0; }
+.praana-user-dot {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #2563eb; border: 3px solid #fff;
+  box-shadow: 0 0 0 0 rgba(37,99,235,.45);
+  animation: praana-pulse 2s infinite;
+  position: relative;
+}
+.praana-user-dot::after {
+  content: ''; position: absolute; left: 50%; top: -8px; width: 0; height: 0;
+  transform: translateX(-50%) rotate(var(--heading, 0deg));
+  border-left: 5px solid transparent; border-right: 5px solid transparent;
+  border-bottom: 8px solid rgba(255,255,255,.95);
+  opacity: var(--heading-opacity, 0);
+}
+@keyframes praana-pulse { 0% { box-shadow: 0 0 0 0 rgba(37,99,235,.45);} 70% { box-shadow: 0 0 0 14px rgba(37,99,235,0);} 100% { box-shadow: 0 0 0 0 rgba(37,99,235,0);} }
+.praana-fac-pin {
+  width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  display: grid; place-items: center; border: 2px solid rgba(255,255,255,.95); box-shadow: 0 2px 8px rgba(0,0,0,.3);
+}
+.praana-fac-pin span { transform: rotate(45deg); font-size: 14px; color: #fff; font-weight: 800; line-height: 1; }
+.praana-fac-hospital { background: #dc2626; }
+.praana-fac-clinic { background: #ea580c; }
+.praana-fac-pharmacy { background: #16a34a; }
+.praana-map-toggle {
+  background: rgba(15,23,42,.9); color: #fff; border: 1px solid rgba(148,163,184,.35);
+  border-radius: 8px; padding: 6px 10px; font: 600 12px/1 system-ui; cursor: pointer; margin: 8px;
+}
+.praana-map-toggle:hover { background: rgba(30,41,59,.95); }
+
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
