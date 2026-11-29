@@ -66,7 +66,7 @@ export function ClinicDashboard({ reports, smsLogs, onUpdateStatus }: ClinicDash
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-5 space-y-2">
-          <div className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">Incoming pre-arrival queue ({sortedReports.length})</div>
+          <div className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">Incoming case queue ({sortedReports.length})</div>
           <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
             {sortedReports.map((r) => {
               const isSelected = activeReport?.id === r.id;
@@ -149,7 +149,7 @@ export function ClinicDashboard({ reports, smsLogs, onUpdateStatus }: ClinicDash
               </div>
             </div>
           ) : (
-            <div className="h-full flex items-center justify-center text-sm text-[var(--color-text-muted)] border border-dashed border-[var(--color-border)] rounded-xl p-8 bg-[var(--color-surface-soft)]">Select a report to view pre-arrival summary.</div>
+            <div className="h-full flex items-center justify-center text-sm text-[var(--color-text-muted)] border border-dashed border-[var(--color-border)] rounded-xl p-8 bg-[var(--color-surface-soft)]">No cases yet. New triage reports will appear here.</div>
           )}
         </div>
       </div>

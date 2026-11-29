@@ -17,7 +17,6 @@ import { PatientApp } from './components/PatientApp';
 import { ClinicDashboard } from './components/ClinicDashboard';
 import { NearbyHospitals } from './components/NearbyHospitals';
 import { MedicineAccess } from './components/MedicineAccess';
-import { runTriageEngine } from './engine/triageEngine';
 import { FACILITIES } from './data/facilities';
 import { useLanguage } from './i18n/LanguageContext';
 import { UI_LANGUAGES } from './i18n/translations';
@@ -26,39 +25,12 @@ import type { CaseStatus, Facility, MedicineOrder, SmsLogEntry, TriageReport } f
 type ViewMode = 'split' | 'patient' | 'clinic' | 'hospitals' | 'medicines';
 type ThemeMode = 'dark' | 'light';
 
-const INITIAL_REPORT = runTriageEngine({
-  patientName: 'Mahesh Gowda (Village Resident)',
-  age: 46,
-  dialect: 'kn-IN',
-  contextMode: 'rural',
-  rawTranscript:
-    'ಸಾರ್, ಹೊಲದಲ್ಲಿ ಕೆಲಸ ಮಾಡುವಾಗ ಇದ್ದಕ್ಕಿದ್ದಂತೆ ಉಸಿರಾಡಲು ಕಷ್ಟವಾಗುತ್ತಿದೆ ಮತ್ತು ಜೋರಾಗಿ ಕೆಮ್ಮು ಬರುತ್ತಿದೆ.',
-  englishTranslation:
-    'Sir, while working in the farm I suddenly have difficulty breathing and severe coughing.',
-  acousticMetrics: {
-    breathlessnessScore: 78,
-    coughBurstCount: 3,
-    vocalStrain: 69,
-    cadenceWpm: 72,
-    distressDetected: true,
-    cues: ['Shortness of Breath', 'Acoustic Cough Bursts'],
-  },
-});
-
-const INITIAL_SMS: SmsLogEntry = {
-  id: 'sms-init-1',
-  timestamp: INITIAL_REPORT.timestamp,
-  recipient: 'Rampur PHC (+91-98XXX-11204)',
-  message: INITIAL_REPORT.smsMessage,
-  gatewayStatus: 'DELIVERED',
-};
-
 export function App() {
   const [viewMode, setViewMode] = useState<ViewMode>('split');
-  const [reports, setReports] = useState<TriageReport[]>([INITIAL_REPORT]);
+  const [reports, setReports] = useState<TriageReport[]>([]);
   const [latestPatientReport, setLatestPatientReport] =
     useState<TriageReport | null>(null);
-  const [smsLogs, setSmsLogs] = useState<SmsLogEntry[]>([INITIAL_SMS]);
+  const [smsLogs, setSmsLogs] = useState<SmsLogEntry[]>([]);
   const [medicineOrders, setMedicineOrders] = useState<MedicineOrder[]>([]);
   const [selectedPharmacyId, setSelectedPharmacyId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -82,9 +54,7 @@ export function App() {
       recipient:
         report.triageLevel === 'CRITICAL'
           ? '108 EMS Dispatch (+91-108)'
-          : report.contextMode === 'rural'
-            ? 'Rampur PHC (+91-98XXX-11204)'
-            : 'City Urgent Care (+91-80XXX-44100)',
+          : 'Local Care Facility',
       message: report.smsMessage,
       gatewayStatus: 'DELIVERED',
     };
