@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
   CheckCircle2,
@@ -17,15 +17,17 @@ import {
 import { haversineKm } from '../data/facilities';
 import { MEDICINES } from '../data/medicines';
 import type { CartItem, ContextMode, Facility, MedicineOrder } from '../types';
+import { fetchNearbyPlaces, getCurrentPosition, type LivePlace } from '../lib/location';
 
 interface MedicineAccessProps {
   facilities: Facility[];
-  patientPos: { lat: number; lng: number };
+  patientPos: { lat: number; lng: number } | null;
   contextMode: ContextMode;
   patientName: string;
   onOrderPlaced: (order: MedicineOrder) => void;
   orders: MedicineOrder[];
   initialPharmacyId?: string | null;
+  onLocationChange?: (pos: { lat: number; lng: number }) => void;
 }
 
 export function MedicineAccess({
@@ -36,6 +38,7 @@ export function MedicineAccess({
   onOrderPlaced,
   orders,
   initialPharmacyId,
+  onLocationChange,
 }: MedicineAccessProps) {
   const { t } = useLanguage();
   const [query, setQuery] = useState('');
@@ -45,13 +48,36 @@ export function MedicineAccess({
     initialPharmacyId ?? null
   );
   const [deliveryMode, setDeliveryMode] = useState<'Pickup' | 'Home Delivery'>('Pickup');
+  const [livePharmacies, setLivePharmacies] = useState<LivePlace[]>([]);
+  const [loc, setLoc] = useState<{ lat: number; lng: number } | null>(patientPos);
+
+  useEffect(() => { if (patientPos) setLoc(patientPos); }, [patientPos]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let p = patientPos;
+      if (!p) {
+        try { const gp = await getCurrentPosition(); p = { lat: gp.coords.latitude, lng: gp.coords.longitude }; if (!cancelled) { setLoc(p); onLocationChange?.(p); } } catch { /* ignore */ }
+      }
+      if (!p) return;
+      try {
+        const places = await fetchNearbyPlaces(p.lat, p.lng, 8000);
+        if (!cancelled) setLivePharmacies(places.filter((x) => x.category === 'pharmacy'));
+      } catch { /* fallback to demo */ }
+    })();
+    return () => { cancelled = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pharmacies = useMemo(() => {
-    return facilities
-      .filter((f) => f.context === contextMode && f.category === 'pharmacy')
-      .map((f) => ({ ...f, distanceKm: haversineKm(patientPos, f) }))
-      .sort((a, b) => a.distanceKm - b.distanceKm);
-  }, [facilities, patientPos, contextMode]);
+    const base = (livePharmacies.length ? livePharmacies.map((f) => ({
+      id: f.id, name: f.name, type: f.type as Facility['type'], category: 'pharmacy' as const, context: contextMode,
+      lat: f.lat, lng: f.lng, address: f.address, phone: f.phone || '—', beds: 0, icuBeds: 0, open24x7: f.open24x7,
+      capability: f.capability, services: f.services, languages: f.languages.length ? f.languages : ['Local'], hasDelivery: f.hasDelivery,
+    })) : facilities.filter((f) => f.context === contextMode && f.category === 'pharmacy'))
+      .map((f) => ({ ...f, distanceKm: loc ? haversineKm(loc, f) : 0 }));
+    return base.sort((a, b) => a.distanceKm - b.distanceKm);
+  }, [facilities, livePharmacies, loc, contextMode]);
 
   const selectedPharmacy =
     pharmacies.find((p) => p.id === selectedPharmacyId) ?? pharmacies[0] ?? null;

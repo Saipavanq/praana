@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Activity,
   Columns2,
@@ -18,7 +18,7 @@ import { ClinicDashboard } from './components/ClinicDashboard';
 import { NearbyHospitals } from './components/NearbyHospitals';
 import { MedicineAccess } from './components/MedicineAccess';
 import { runTriageEngine } from './engine/triageEngine';
-import { CONTEXT_ANCHORS, FACILITIES } from './data/facilities';
+import { FACILITIES } from './data/facilities';
 import { useLanguage } from './i18n/LanguageContext';
 import { UI_LANGUAGES } from './i18n/translations';
 import type { CaseStatus, Facility, MedicineOrder, SmsLogEntry, TriageReport } from './types';
@@ -181,10 +181,7 @@ export function App() {
   };
 
   const activeContext = latestPatientReport?.contextMode ?? 'rural';
-  const patientPos = useMemo(() => {
-    const anchor = CONTEXT_ANCHORS[activeContext];
-    return { lat: anchor.lat + 0.0018, lng: anchor.lng - 0.0012 };
-  }, [activeContext]);
+  const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
 
   const navItems: { id: ViewMode; label: string; icon: typeof Columns2 }[] = [
     { id: 'split', label: t('nav.split'), icon: Columns2 },
@@ -430,12 +427,13 @@ export function App() {
             <div>
               <MedicineAccess
                 facilities={FACILITIES}
-                patientPos={patientPos}
+                patientPos={userPos}
                 contextMode={activeContext}
                 patientName={latestPatientReport?.patientName ?? 'Patient'}
                 onOrderPlaced={handleMedicineOrder}
                 orders={medicineOrders}
                 initialPharmacyId={selectedPharmacyId}
+                onLocationChange={setUserPos}
               />
             </div>
           )}

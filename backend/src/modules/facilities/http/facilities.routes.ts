@@ -43,7 +43,7 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-facilitiesRouter.get('/', requireAuth, validateQuery(querySchema), async (req, res, next) => {
+facilitiesRouter.get('/', validateQuery(querySchema), async (req, res, next) => {
   try {
     const { context, category, q, lat, lng, limit } = req.query as any;
     const facilities = await prisma.facility.findMany({
@@ -63,7 +63,7 @@ facilitiesRouter.get('/', requireAuth, validateQuery(querySchema), async (req, r
   } catch (err) { next(err); }
 });
 
-facilitiesRouter.get('/:id', requireAuth, async (req, res, next) => {
+facilitiesRouter.get('/:id', async (req, res, next) => {
   try {
     const facility = await prisma.facility.findUnique({ where: { id: paramId(req) } });
     if (!facility) throw new AppError(404, 'Facility not found', 'NOT_FOUND');

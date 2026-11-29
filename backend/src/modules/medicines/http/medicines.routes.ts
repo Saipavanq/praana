@@ -13,7 +13,7 @@ const createMedicineSchema = z.object({
   requiresPrescription: z.boolean().default(false), inStock: z.boolean().default(true), priceInr: z.number().int().min(0), description: z.string().min(1), usage: z.string().min(1),
 });
 
-medicinesRouter.get('/', requireAuth, validateQuery(querySchema), async (req, res, next) => {
+medicinesRouter.get('/', validateQuery(querySchema), async (req, res, next) => {
   try {
     const { q, category, inStock, limit } = req.query as any;
     const medicines = await prisma.medicine.findMany({
@@ -29,7 +29,7 @@ medicinesRouter.get('/', requireAuth, validateQuery(querySchema), async (req, re
   } catch (err) { next(err); }
 });
 
-medicinesRouter.get('/:id', requireAuth, async (req, res, next) => {
+medicinesRouter.get('/:id', async (req, res, next) => {
   try {
     const medicine = await prisma.medicine.findUnique({ where: { id: paramId(req) } });
     if (!medicine) throw new AppError(404, 'Medicine not found', 'NOT_FOUND');
