@@ -34,6 +34,7 @@ export function App() {
   const [medicineOrders, setMedicineOrders] = useState<MedicineOrder[]>([]);
   const [selectedPharmacyId, setSelectedPharmacyId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => {
     try { return (localStorage.getItem('praana_theme') as ThemeMode) || 'light'; } catch { return 'light'; }
   });
@@ -45,6 +46,7 @@ export function App() {
   }, [theme]);
 
   const handleNewReport = (report: TriageReport) => {
+    setHasStarted(true);
     setReports((prev) => [report, ...prev]);
     setLatestPatientReport(report);
 
@@ -83,6 +85,7 @@ export function App() {
     distanceKm: number,
     etaMin: number
   ) => {
+    setHasStarted(true);
     const targetReport = latestPatientReport ?? reports[0] ?? null;
     const routingTarget = `${facility.name} — ${facility.type}`;
     const responderNote = `Patient self-routed via Nearby Care finder to ${facility.name} (${distanceKm.toFixed(
@@ -137,6 +140,7 @@ export function App() {
   };
 
   const handleMedicineOrder = (order: MedicineOrder) => {
+    setHasStarted(true);
     setMedicineOrders((prev) => [order, ...prev]);
     setSmsLogs((prev) => [
       {
@@ -221,7 +225,7 @@ export function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setViewMode(item.id)}
+                  onClick={() => { setViewMode(item.id); if (item.id !== 'split') setHasStarted(true); }}
                   aria-current={active ? 'page' : undefined}
                   className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition border ${
                     active
@@ -321,7 +325,7 @@ export function App() {
 
       {/* Main Content */}
       <main id="main-content" className="flex-1 max-w-[1400px] w-full mx-auto p-4 sm:p-6 lg:p-8">
-        <section aria-label="PRAANA workflow" className="mb-6">
+        {!hasStarted && <section aria-label="PRAANA workflow" className="mb-6">
           <div className="ds-panel p-5 sm:p-6">
             <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-5">
               <div>
@@ -358,7 +362,7 @@ export function App() {
               ))}
             </div>
           </div>
-        </section>
+        </section>}
 
         <div
           className={`grid gap-6 ${
