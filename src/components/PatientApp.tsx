@@ -59,6 +59,9 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
   const [gpsStatus, setGpsStatus] = useState<'idle' | 'locating' | 'ready' | 'error'>('idle');
   const [gpsError, setGpsError] = useState<string | null>(null);
   const skipDetectRef = useRef(false);
+  const [speechLangChoice, setSpeechLangChoice] = useState<UiLanguage | 'auto'>(() => {
+    try { return (localStorage.getItem('praana_speech_lang') as UiLanguage | 'auto') || 'auto'; } catch { return 'auto'; }
+  });
   const { t, lang, autoDetect, setLang, detectedLang, setDetectedLang } = useLanguage();
 
   useEffect(() => { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch {} }, [profile]);
@@ -97,10 +100,22 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
     stopSpeaking,
   } = useVoiceIntake();
 
-  // One source of truth: the website language. Speech recognition, triage text
-  // and spoken guidance all derive from it, so they can never disagree.
+  // Website language drives triage text + guidance; the microphone uses an
+  // explicit speaking language (or follows the website language in Auto mode).
   const dialect: DialectCode = LANG_TO_DIALECT[lang] ?? 'en-IN';
+  const speakingLang: UiLanguage = speechLangChoice === 'auto' ? lang : speechLangChoice;
+  const speakingDialect: DialectCode = LANG_TO_DIALECT[speakingLang] ?? 'en-IN';
   const dialectCfg = DIALECTS[dialect];
+
+  const chooseSpeechLang = (choice: UiLanguage | 'auto') => {
+    setSpeechLangChoice(choice);
+    try { localStorage.setItem('praana_speech_lang', choice); } catch {}
+    if (choice !== 'auto') {
+      setLang(choice);
+      setDetectedLang(choice);
+    }
+    if (isListening) stopListening();
+  };
 
   useEffect(() => {
     if (!autoDetect) return;
@@ -120,7 +135,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
       stopListening();
     } else {
       setActiveScenarioLabel(null);
-      startListening(dialect);
+      startListening(speakingDialect);
     }
   };
 
@@ -323,6 +338,35 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
           {t('patient.detectedLang')}: <span className="font-semibold text-[var(--color-text)]">{UI_LANGUAGES.find(l => l.code === (detectedLang ?? lang))?.native ?? 'English'}</span>
         </span>
         <span className="text-xs text-[var(--color-text-subtle)]">{autoDetect ? 'Auto voice detection on' : 'Set language in Settings'}</span>
+      </div>
+
+      {/* Speaking language — the browser must be told which language to transcribe */}
+      <div className="ds-subpanel p-3 space-y-2">
+        <div className="text-xs font-semibold text-[var(--color-text-muted)]">
+          Speaking language <span className="font-normal text-[var(--color-text-subtle)]">— choose the language you will speak</span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => chooseSpeechLang('auto')}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${speechLangChoice === 'auto' ? 'bg-[var(--color-primary-soft)] border-[var(--color-primary)] text-[var(--color-primary-strong)]' : 'bg-white border-[var(--color-border)] text-[var(--color-text-muted)]'}`}
+          >
+            Auto (website)
+          </button>
+          {UI_LANGUAGES.map((l) => (
+            <button
+              key={l.code}
+              type="button"
+              onClick={() => chooseSpeechLang(l.code)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${speechLangChoice === l.code ? 'bg-[var(--color-primary-soft)] border-[var(--color-primary)] text-[var(--color-primary-strong)]' : 'bg-white border-[var(--color-border)] text-[var(--color-text-muted)]'}`}
+            >
+              {l.native}
+            </button>
+          ))}
+        </div>
+        <div className="text-[10px] text-[var(--color-text-subtle)]">
+          The website and spoken guidance will follow the language detected from what you say.
+        </div>
       </div>
 
       {/* Voice Orb & Live Acoustic Analyzer */}
