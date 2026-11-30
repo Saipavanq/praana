@@ -231,20 +231,36 @@ export function detectLanguageFromText(text: string): UiLanguage | null {
       return s.lang;
     }
   }
-  // Latin script heuristics for transliterated/English
+  // Latin script: English is the default. Only switch to an Indian language
+  // when there is strong, unambiguous transliterated evidence (whole words).
   if (/[a-zA-Z]/.test(t)) {
     const lower = t.toLowerCase();
-    const hiWords = ['saans', 'dard', 'bukhar', 'khansi', 'seene', 'mujhe', 'hai'];
-    const taWords = ['vali', 'irumal', 'moochu', 'nenju'];
-    const knWords = ['novu', 'usiru', 'kemmu', 'jwara'];
-    const teWords = ['noppi', 'daggu', 'jwaram', 'oopiri'];
-    const bnWords = ['byatha', 'kashi', 'jor', 'shash'];
-    const mrWords = ['dukhat', 'khokla', 'taap', 'shwas'];
-    const score = (ws: string[]) => ws.filter((w) => lower.includes(w)).length;
-    const scores: [UiLanguage, number][] = [['hi', score(hiWords)], ['ta', score(taWords)], ['kn', score(knWords)], ['te', score(teWords)], ['bn', score(bnWords)], ['mr', score(mrWords)]];
-    scores.sort((a, b) => b[1] - a[1]);
-    if (scores[0][1] > 0) return scores[0][0];
-    return 'en';
+    const has = (w: string) => new RegExp(`\\b${w}\\b`).test(lower);
+
+    const englishWords = [
+      'i', 'my', 'me', 'the', 'and', 'is', 'are', 'was', 'have', 'has', 'feel', 'feeling',
+      'pain', 'chest', 'breath', 'breathing', 'cough', 'coughing', 'fever', 'doctor', 'sir',
+      'help', 'hospital', 'medicine', 'difficulty', 'suddenly', 'while', 'very', 'severe',
+      'since', 'days', 'hours', 'blood', 'head', 'stomach', 'vomit', 'work', 'farm', 'speak',
+    ];
+    const englishScore = englishWords.filter(has).length;
+
+    const translit: Record<Exclude<UiLanguage, 'en'>, string[]> = {
+      hi: ['saans', 'dard', 'bukhar', 'khansi', 'seene', 'mujhe', 'hai', 'teek'],
+      ta: ['vali', 'irumal', 'moochu', 'nenju', 'kaay', 'suzhu'],
+      kn: ['novu', 'usiru', 'kemmu', 'jwara', 'nanna', 'hennu'],
+      te: ['noppi', 'daggu', 'jwaram', 'oopiri', 'nenu', 'chala'],
+      bn: ['byatha', 'kashi', 'jor', 'shash', 'amake', 'khub'],
+      mr: ['dukhat', 'khokla', 'taap', 'shwas', 'mala', 'ahe'],
+    };
+    let bestLang: UiLanguage = 'en';
+    let bestScore = 0;
+    (Object.keys(translit) as Array<Exclude<UiLanguage, 'en'>>).forEach((lang) => {
+      const s = translit[lang].filter(has).length;
+      if (s > bestScore) { bestScore = s; bestLang = lang; }
+    });
+    // Require at least 2 whole-word matches AND more evidence than English.
+    return bestScore >= 2 && bestScore > englishScore ? bestLang : 'en';
   }
   return null;
 }

@@ -23,7 +23,7 @@ import { DIALECTS } from '../data/dialects';
 import { runTriageEngine } from '../engine/triageEngine';
 import { useVoiceIntake } from '../hooks/useVoiceIntake';
 import { useLanguage } from '../i18n/LanguageContext';
-import { detectLanguageFromText, UI_LANGUAGES } from '../i18n/translations';
+import { detectLanguageFromText, UI_LANGUAGES, type UiLanguage } from '../i18n/translations';
 import { getCurrentPosition, reverseGeocode } from '../lib/location';
 import type {
   AcousticMetrics,
@@ -43,8 +43,11 @@ interface PatientAppProps {
 const PROFILE_KEY = 'praana_patient_profile';
 const emptyProfile: PatientProfile = { name: '', age: 0, gender: '', mobile: '', email: '', address: '', emergencyContact: '', notes: '' };
 
+const LANG_TO_DIALECT: Record<UiLanguage, DialectCode> = {
+  en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN', te: 'te-IN', kn: 'kn-IN', bn: 'bn-IN', mr: 'mr-IN',
+};
+
 export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps) {
-  const [dialect, setDialect] = useState<DialectCode>('hi-IN');
   const [contextMode, setContextMode] = useState<ContextMode>('rural');
   const [profile, setProfile] = useState<PatientProfile>(() => {
     try { return { ...emptyProfile, ...JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}') }; } catch { return emptyProfile; }
@@ -93,6 +96,9 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
     stopSpeaking,
   } = useVoiceIntake();
 
+  // One source of truth: the website language. Speech recognition, triage text
+  // and spoken guidance all derive from it, so they can never disagree.
+  const dialect: DialectCode = LANG_TO_DIALECT[lang] ?? 'en-IN';
   const dialectCfg = DIALECTS[dialect];
 
   useEffect(() => {
@@ -102,11 +108,9 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
       return;
     }
     const detected = detectLanguageFromText(transcript);
-    if (detected) {
+    if (detected && detected !== lang) {
       setDetectedLang(detected);
-      if (detected !== lang) setLang(detected);
-      const map: Record<string, DialectCode> = { en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN', kn: 'kn-IN', te: 'te-IN', bn: 'bn-IN', mr: 'mr-IN' };
-      setDialect(map[detected]);
+      setLang(detected);
     }
   }, [transcript, autoDetect, lang, setLang, setDetectedLang]);
 
@@ -131,6 +135,17 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
     const p = { ...profile, ...overrideProfile };
     if (!p.name.trim()) { setShowProfile(true); return; }
 
+    // Detect the language actually used for THIS report (not a previous one).
+    // Quick examples keep the currently selected language on purpose.
+    const skipScenarioDetect = skipDetectRef.current;
+    const detected = autoDetect && !skipScenarioDetect ? detectLanguageFromText(raw) : null;
+    const effectiveLang: UiLanguage = detected ?? lang;
+    const effectiveDialect = LANG_TO_DIALECT[effectiveLang] ?? 'en-IN';
+    if (detected && detected !== lang) {
+      setDetectedLang(detected);
+      setLang(detected);
+    }
+
     if (isListening) stopListening();
 
     let gpsLocation = gps;
@@ -152,7 +167,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
       address: p.address.trim(),
       emergencyContact: p.emergencyContact.trim(),
       notes: p.notes.trim(),
-      dialect,
+      dialect: effectiveDialect,
       contextMode: overrideContext ?? contextMode,
       rawTranscript: raw.trim(),
       englishTranslation: overrideEnglish,
@@ -162,7 +177,8 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
     });
 
     onNewReport(report);
-    speakGuidance(report.spokenGuidanceNative, dialect);
+    // Guidance text and voice both come from the report's own language.
+    speakGuidance(report.spokenGuidanceNative, report.dialect);
   };
 
   const launchScenario = (type: 'rural' | 'urban' | 'routine') => {

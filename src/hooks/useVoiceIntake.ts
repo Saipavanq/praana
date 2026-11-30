@@ -65,7 +65,7 @@ export function useVoiceIntake() {
   }, [stopAudioMonitor]);
 
   const startListening = useCallback(
-    async (dialect: DialectCode) => {
+    async (speechLang: string) => {
       setMicError(null);
       setTranscript('');
       peakSpikesRef.current = 0;
@@ -140,7 +140,9 @@ export function useVoiceIntake() {
 
       if (SpeechRec) {
         const rec = new SpeechRec();
-        rec.lang = dialect;
+        // Use the language the patient is actually speaking (derived from the
+        // selected/detected UI language). Never hard-code a dialect here.
+        rec.lang = speechLang || navigator.language || 'en-IN';
         rec.continuous = true;
         rec.interimResults = true;
         rec.onresult = (event) => {
