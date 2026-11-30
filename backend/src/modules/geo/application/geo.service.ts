@@ -115,37 +115,50 @@ out center 40;`.trim();
 async function fetchNearbyGoogle(lat: number, lng: number, radiusM: number): Promise<MedicalPlace[]> {
   const apiKey = env.GOOGLE_MAPS_API_KEY;
   if (!apiKey) throw new Error('GOOGLE_MAPS_API_KEY not configured');
-  const types: Array<{ type: string; category: MedicalPlace['category'] }> = [
-    { type: 'hospital', category: 'hospital' },
-    { type: 'doctor', category: 'clinic' },
-    { type: 'pharmacy', category: 'pharmacy' },
-  ];
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 9000);
+  const res = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': apiKey,
+      'X-Goog-FieldMask': 'places.id,places.displayName,places.location,places.formattedAddress,places.types,places.currentOpeningHours.openNow',
+    },
+    body: JSON.stringify({
+      includedTypes: ['hospital', 'doctor', 'pharmacy', 'clinic'],
+      maxResultCount: 30,
+      locationRestriction: {
+        circle: { center: { latitude: lat, longitude: lng }, radius: radiusM },
+      },
+    }),
+    signal: controller.signal,
+  }).finally(() => clearTimeout(timeout));
+  if (!res.ok) throw new Error(`Google Places ${res.status}`);
+
+  const data = await res.json() as any;
+  const places = Array.isArray(data.places) ? data.places : [];
   const dedup = new Map<string, MedicalPlace>();
-  for (const t of types) {
-    const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${radiusM}&type=${t.type}&key=${apiKey}`;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    const res = await fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timeout));
-    if (!res.ok) continue;
-    const data = await res.json() as any;
-    for (const p of data.results || []) {
-      const plat = p.geometry?.location?.lat;
-      const plng = p.geometry?.location?.lng;
-      if (!validLatLng(plat, plng)) continue;
-      const id = `g-${p.place_id}`;
-      if (dedup.has(id)) continue;
-      dedup.set(id, {
-        id,
-        name: p.name || t.category,
-        category: t.category,
-        lat: plat,
-        lng: plng,
-        address: p.vicinity || p.formatted_address || '',
-        phone: '',
-        openingHours: p.opening_hours?.open_now ? 'Open now' : '',
-        distanceKm: Number(haversineKm(lat, lng, plat, plng).toFixed(3)),
-      });
-    }
+  for (const p of places) {
+    const plat = p.location?.latitude;
+    const plng = p.location?.longitude;
+    if (!validLatLng(plat, plng)) continue;
+    const types: string[] = Array.isArray(p.types) ? p.types : [];
+    const category: MedicalPlace['category'] = types.includes('hospital') ? 'hospital'
+      : (types.includes('pharmacy') ? 'pharmacy' : 'clinic');
+    const id = `g-${p.id || `${plat}-${plng}`}`;
+    if (dedup.has(id)) continue;
+    dedup.set(id, {
+      id,
+      name: p.displayName?.text || category,
+      category,
+      lat: plat,
+      lng: plng,
+      address: p.formattedAddress || '',
+      phone: '',
+      openingHours: p.currentOpeningHours?.openNow ? 'Open now' : '',
+      distanceKm: Number(haversineKm(lat, lng, plat, plng).toFixed(3)),
+    });
   }
   if (!dedup.size) throw new Error('No Google results');
   return Array.from(dedup.values()).sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 30);
