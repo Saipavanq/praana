@@ -79,9 +79,9 @@ export function MedicineAccess({
       setLocStatus('loading');
       setLocError(null);
       try {
-        const places = await fetchNearbyPlaces(p.lat, p.lng, 12000);
+        const places = await fetchNearbyPlaces(p.lat, p.lng, 10000);
         if (!cancelled) {
-          setLivePharmacies(places.filter((x) => x.category === 'pharmacy'));
+          setLivePharmacies(places.filter((x) => x.category === 'pharmacy' || x.category === 'clinic' && /medical|pharma|drug|medicine/i.test(x.name)));
           setLocStatus('ready');
         }
       } catch {

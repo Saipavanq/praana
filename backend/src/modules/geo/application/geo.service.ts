@@ -116,28 +116,38 @@ async function fetchNearbyGoogle(lat: number, lng: number, radiusM: number): Pro
   const apiKey = env.GOOGLE_MAPS_API_KEY;
   if (!apiKey) throw new Error('GOOGLE_MAPS_API_KEY not configured');
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 9000);
-  const res = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Goog-Api-Key': apiKey,
-      'X-Goog-FieldMask': 'places.id,places.displayName,places.location,places.formattedAddress,places.types,places.currentOpeningHours.openNow',
-    },
-    body: JSON.stringify({
-      includedTypes: ['hospital', 'doctor', 'pharmacy'],
-      maxResultCount: 20,
-      locationRestriction: {
-        circle: { center: { latitude: lat, longitude: lng }, radius: radiusM },
-      },
-    }),
-    signal: controller.signal,
-  }).finally(() => clearTimeout(timeout));
-  if (!res.ok) throw new Error(`Google Places ${res.status}`);
+  const asyncPlaceQuery = async (includedTypes: string[]) => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 9000);
+    try {
+      const res = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey,
+          'X-Goog-FieldMask': 'places.id,places.displayName,places.location,places.formattedAddress,places.types,places.currentOpeningHours.openNow',
+        },
+        body: JSON.stringify({
+          includedTypes,
+          maxResultCount: 20,
+          locationRestriction: {
+            circle: { center: { latitude: lat, longitude: lng }, radius: radiusM },
+          },
+        }),
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error(`Google Places ${res.status}`);
+      const data = await res.json() as any;
+      return Array.isArray(data.places) ? data.places : [];
+    } finally { clearTimeout(timeout); }
+  };
 
-  const data = await res.json() as any;
-  const places = Array.isArray(data.places) ? data.places : [];
+  // Query pharmacies/medical stores separately so they are never crowded out by hospitals.
+  const [pharmacyPlaces, carePlaces] = await Promise.all([
+    asyncPlaceQuery(['pharmacy', 'drugstore']).catch(() => [] as any[]),
+    asyncPlaceQuery(['hospital', 'doctor']).catch(() => [] as any[]),
+  ]);
+  const places = [...pharmacyPlaces, ...carePlaces];
   const dedup = new Map<string, MedicalPlace>();
   for (const p of places) {
     const plat = p.location?.latitude;
@@ -145,7 +155,7 @@ async function fetchNearbyGoogle(lat: number, lng: number, radiusM: number): Pro
     if (!validLatLng(plat, plng)) continue;
     const types: string[] = Array.isArray(p.types) ? p.types : [];
     const category: MedicalPlace['category'] = types.includes('hospital') ? 'hospital'
-      : (types.includes('pharmacy') ? 'pharmacy' : 'clinic');
+      : (types.includes('pharmacy') || types.includes('drugstore') ? 'pharmacy' : 'clinic');
     const id = `g-${p.id || `${plat}-${plng}`}`;
     if (dedup.has(id)) continue;
     dedup.set(id, {
@@ -161,7 +171,7 @@ async function fetchNearbyGoogle(lat: number, lng: number, radiusM: number): Pro
     });
   }
   if (!dedup.size) throw new Error('No Google results');
-  return Array.from(dedup.values()).sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 30);
+  return Array.from(dedup.values()).sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 40);
 }
 
 export async function fetchNearbyMedical(lat: number, lng: number, radiusM = DEFAULT_RADIUS_M): Promise<{ source: 'cache' | 'live' | 'stale-cache'; facilities: MedicalPlace[] }> {

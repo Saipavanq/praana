@@ -8,7 +8,7 @@ export const geoRouter = Router();
 const nearbySchema = z.object({
   lat: z.coerce.number(),
   lng: z.coerce.number(),
-  radiusM: z.coerce.number().int().min(500).max(10000).default(3000),
+  radiusM: z.coerce.number().int().min(500).max(15000).default(3000),
 });
 
 const routeSchema = z.object({
