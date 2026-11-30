@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Medical Tracker</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div>
+        <h1>Live Medical Tracker</h1>
+        <p class="sub">Real-time location • Satellite hybrid map • Nearby hospitals, clinics & pharmacies</p>
+      </div>
+      <div class="topbar-actions">
+        <button id="locateBtn" class="btn" type="button">Recenter</button>
+        <button id="layerBtn" class="btn" type="button">Standard View</button>
+      </div>
+    </header>
+
+    <aside class="panel">
+      <div class="status-row"><span class="label">GPS</span><span id="gpsStatus" class="value warn">Requesting permission…</span></div>
+      <div class="status-row"><span class="label">Coordinates</span><span id="coords" class="value">—</span></div>
+      <div class="status-row"><span class="label">Accuracy</span><span id="accuracy" class="value">—</span></div>
+      <div class="status-row"><span class="label">Active users</span><span id="userCount" class="value">0</span></div>
+      <div class="status-row"><span class="label">Medical places</span><span id="facilityCount" class="value">0</span></div>
+      <div class="legend">
+        <div class="legend-title">Legend</div>
+        <div class="legend-item"><span class="dot dot-user"></span>Live user</div>
+        <div class="legend-item"><span class="dot dot-hospital"></span>Hospital</div>
+        <div class="legend-item"><span class="dot dot-clinic"></span>Clinic</div>
+        <div class="legend-item"><span class="dot dot-pharmacy"></span>Pharmacy</div>
+      </div>
+      <div id="notice" class="notice" aria-live="polite"></div>
+    </aside>
+
+    <main id="map" aria-label="Live map"></main>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
