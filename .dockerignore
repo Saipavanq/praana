@@ -1,0 +1,11 @@
+node_modules
+dist
+.git
+.agents
+live-medical-tracker
+backend/node_modules
+backend/dist
+*.log
+.DS_Store
+.env
+.env.*

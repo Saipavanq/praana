@@ -1,45 +1,57 @@
 # PRAANA
 
-**Vernacular Voice-First Symptom Triage & Clinic Routing** — web prototype.
+**Speak in your language. Get care guidance and nearby help.**
 
-PRAANA is a prototype for rural and underserved communities where language barriers, low health literacy, and limited primary-care access create triage bottlenecks. It demonstrates a voice-first flow from symptom intake to clinic/EMS routing.
+PRAANA is a voice-first healthcare web app for rural and underserved communities. Patients speak or type symptoms in their own language; the app highlights distress cues, explains urgency in plain words, and helps them find nearby hospitals, clinics, and medical stores. It is decision support only — not a medical diagnosis.
 
-## What the prototype demonstrates
+## Features
 
-- **Vernacular voice intake** — patients speak in local dialects; Web Speech API captures transcript and Web Audio API extracts acoustic distress cues (breathlessness, cough bursts, vocal strain).
-- **Automated triage engine** — rule-based clinical logic stratifies urgency as `CRITICAL`, `URGENT`, or `ROUTINE` (triage support only, not diagnosis).
-- **Real-time clinic routing & SMS simulation** — pre-arrival triage summary is pushed to the clinic dashboard and a 2G-resilient SMS gateway log.
-- **Nearby care finder** — users can see nearby hospitals/PHCs/CHCs/EMS in the website, view distance/ETA/capability, and route the patient with one tap.
-- **Spoken guidance & follow-up** — vernacular audio guidance via browser speech synthesis, plus automated follow-up scheduling.
+- **Vernacular voice intake** — Web Speech API + Web Audio distress cues (breathing, cough, voice strain).
+- **Plain-language care guidance** — "Emergency / Urgent / Normal" urgency, spoken guidance, and 24h follow-up.
+- **Patient information** — name, age, gender, mobile, address, emergency contact, medical notes (saved in browser).
+- **Two-step live GPS lock** — fast initial position, then high-accuracy `watchPosition`; smooth Leaflet markers.
+- **Satellite hybrid map** — Esri World Imagery + CartoDB labels, toggle to standard OSM street view.
+- **Nearby care finder** — Google Places (New) when a backend key is configured, otherwise free OpenStreetMap/Overpass — **no key required**.
+- **Medical stores** — dedicated pharmacy/drugstore lookup for the Medicine Access module with real distances.
+- **OSRM directions** — route drawn from live location to any selected facility.
+- **Real-time live users** — Socket.io broadcasts throttled to 1s, in-memory store, cleanup on disconnect.
+- **Backend** — Express + TypeScript + Prisma/PostgreSQL, Zod validation, JWT/RBAC, rate limiting, Pino logs, OpenAPI docs, health/readiness.
 
-## Built-in scenario demos
+## Run with Docker (one command, no keys or .env needed)
 
-1. **Rural laborer** — sudden breathing difficulty/cough in local dialect → urgent PHC routing + SMS alert.
-2. **Urban elderly** — chest pain/tightness → critical cardiac triage + 108 EMS dispatch + live GPS.
-3. **Routine fever** — mild symptoms → home-care guidance + 24h vernacular voice follow-up.
+```bash
+docker compose up --build
+```
+
+Open **http://localhost:3000** — you'll see the PRAANA app main screen.
+
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:4000/api/v1
+- API docs: http://localhost:4000/api/docs
+
+Stop with `docker compose down`. Data persists in the `praana_pg_data` volume.
+
+### No secrets required
+
+The stack starts with **no environment file and no API keys**. `docker-compose.yml` provides safe local defaults. If `GOOGLE_MAPS_API_KEY` is not set, nearby search automatically uses free OpenStreetMap/Overpass data and the UI keeps working. See `.env.example` for all optional variables.
+
+## Run locally without Docker
+
+```bash
+npm install && npm run dev          # frontend (http://localhost:5173)
+cd backend && npm install && npm run dev   # backend (http://localhost:4000)
+```
+
+`cp .env.example .env` is optional; defaults work for development.
 
 ## Tech stack
 
-- React + TypeScript + Vite
-- Tailwind CSS
-- Lucide icons
-- Browser APIs: Web Speech Recognition, Web Audio, Speech Synthesis
-
-## Run locally
-
-```bash
-npm install
-npm run dev
-```
-
-Build:
-
-```bash
-npm run build
-```
+- Frontend: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide, Leaflet, socket.io-client
+- Backend: Node.js, Express 5, TypeScript, Prisma, PostgreSQL, Socket.io, Zod, JWT, Pino, Swagger
+- Free services: Esri imagery, CARTO labels, OpenStreetMap/Overpass, OSRM — no paid keys required
 
 ## Notes
 
-- This is a **prototype**. Clinical outputs are simulated decision-support triage, not medical diagnosis.
-- Nearby hospitals are demo data with simulated GPS for presentation.
-- Real deployment would integrate certified clinical models, secure EMR/clinic systems, SMS gateways, and regulated emergency workflows.
+- Clinical outputs are simulated decision-support triage, not medical diagnosis. Always contact local emergency services in a real emergency.
+- Browser geolocation requires HTTPS or localhost. The Docker app runs on localhost, so GPS works there.
+- For public production, add authentication/consent for live location sharing and restrict any Google key in Google Cloud Console.
