@@ -126,8 +126,8 @@ async function fetchNearbyGoogle(lat: number, lng: number, radiusM: number): Pro
       'X-Goog-FieldMask': 'places.id,places.displayName,places.location,places.formattedAddress,places.types,places.currentOpeningHours.openNow',
     },
     body: JSON.stringify({
-      includedTypes: ['hospital', 'doctor', 'pharmacy', 'clinic'],
-      maxResultCount: 30,
+      includedTypes: ['hospital', 'doctor', 'pharmacy'],
+      maxResultCount: 20,
       locationRestriction: {
         circle: { center: { latitude: lat, longitude: lng }, radius: radiusM },
       },
@@ -177,7 +177,10 @@ export async function fetchNearbyMedical(lat: number, lng: number, radiusM = DEF
       let facilities: MedicalPlace[];
       if (env.GOOGLE_MAPS_API_KEY) {
         try { facilities = await fetchNearbyGoogle(lat, lng, radiusM); }
-        catch { facilities = await fetchLiveNearby(lat, lng, radiusM); }
+        catch (googleErr) {
+          console.error('Google Places failed, falling back to Overpass:', googleErr instanceof Error ? googleErr.message : googleErr);
+          facilities = await fetchLiveNearby(lat, lng, radiusM);
+        }
       } else {
         facilities = await fetchLiveNearby(lat, lng, radiusM);
       }
