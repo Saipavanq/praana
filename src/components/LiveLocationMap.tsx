@@ -33,16 +33,21 @@ function userIcon(heading?: number | null) {
   });
 }
 
-function facilityIcon(category: FacilityLike['category']) {
-  const cls = category === 'hospital' ? 'praana-fac-hospital' : category === 'clinic' ? 'praana-fac-clinic' : 'praana-fac-pharmacy';
-  const symbol = category === 'hospital' ? '+' : category === 'clinic' ? 'C' : 'Rx';
+function facilityIcon(category: FacilityLike['category'], name: string) {
+  const cls = category === 'hospital' ? 'praana-fac-hospital' : category === 'clinic' ? 'praana-fac-clinic' : category === 'pharmacy' ? 'praana-fac-pharmacy' : 'praana-fac-ems';
+  const symbol = category === 'hospital' ? 'H' : category === 'clinic' ? 'C' : category === 'pharmacy' ? 'Rx' : 'E';
+  const label = escapeHtml(name.length > 26 ? `${name.slice(0, 25)}…` : name);
   return L.divIcon({
     className: 'praana-fac-icon',
-    html: `<div class="praana-fac-pin ${cls}"><span>${symbol}</span></div>`,
-    iconSize: [30, 30],
-    iconAnchor: [15, 30],
-    popupAnchor: [0, -28],
+    html: `<div class="praana-fac-wrap"><div class="praana-fac-badge ${cls}"><span>${symbol}</span></div><div class="praana-fac-label">${label}</div></div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+    popupAnchor: [0, -14],
   });
+}
+
+function escapeHtml(str: string) {
+  return str.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
 }
 
 export function LiveLocationMap({ userPos, facilities, selectedId, onSelect, routeGeometry, height = 320 }: Props) {
@@ -129,9 +134,10 @@ export function LiveLocationMap({ userPos, facilities, selectedId, onSelect, rou
       const popup = `<div style="font:13px/1.35 system-ui"><b>${escapeHtml(f.name)}</b><div style="color:#64748b;font-size:12px">${escapeHtml(f.category.toUpperCase())}${f.distanceKm != null ? ` • ${f.distanceKm.toFixed(2)} km` : ''}</div><div style="color:#475569;font-size:12px">${escapeHtml(f.address || '')}</div></div>`;
       if (existing) {
         existing.setLatLng([f.lat, f.lng]);
+        existing.setIcon(facilityIcon(f.category, f.name));
         existing.setPopupContent(popup);
       } else {
-        const m = L.marker([f.lat, f.lng], { icon: facilityIcon(f.category) }).addTo(map);
+        const m = L.marker([f.lat, f.lng], { icon: facilityIcon(f.category, f.name) }).addTo(map);
         m.bindPopup(popup);
         m.on('click', () => onSelect?.(f.id));
         facilityMarkersRef.current.set(f.id, m);
@@ -159,8 +165,4 @@ export function LiveLocationMap({ userPos, facilities, selectedId, onSelect, rou
   }, [routeGeometry]);
 
   return <div ref={containerRef} style={{ height, width: '100%', borderRadius: 12, overflow: 'hidden' }} aria-label="Live satellite map" />;
-}
-
-function escapeHtml(str: string) {
-  return str.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
 }
