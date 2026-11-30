@@ -84,6 +84,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
   const {
     isListening,
     transcript,
+    finalTranscript,
     setTranscript,
     waveform,
     micError,
@@ -107,12 +108,12 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
       skipDetectRef.current = false;
       return;
     }
-    const detected = detectLanguageFromText(transcript);
+    const detected = detectLanguageFromText(finalTranscript);
     if (detected && detected !== lang) {
       setDetectedLang(detected);
-      setLang(detected);
+      setLang(detected, true);
     }
-  }, [transcript, autoDetect, lang, setLang, setDetectedLang]);
+  }, [finalTranscript, autoDetect, lang, setLang, setDetectedLang]);
 
   const handleToggleMic = () => {
     if (isListening) {
@@ -143,7 +144,7 @@ export function PatientApp({ onNewReport, latestPatientReport }: PatientAppProps
     const effectiveDialect = LANG_TO_DIALECT[effectiveLang] ?? 'en-IN';
     if (detected && detected !== lang) {
       setDetectedLang(detected);
-      setLang(detected);
+      setLang(detected, true);
     }
 
     if (isListening) stopListening();

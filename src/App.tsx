@@ -183,7 +183,12 @@ export function App() {
                   <h1 className="font-display text-xl font-bold tracking-tight text-[var(--color-text)]">PRAANA</h1>
                   <span className="ds-chip text-[var(--color-primary)] border-[var(--color-border)] bg-[var(--color-primary-soft)]">Care coordination</span>
                 </div>
-                <p className="text-sm text-[var(--color-text-muted)] truncate max-w-[70ch]">{t('app.tag')}</p>
+                <p className="text-sm text-[var(--color-text-muted)] truncate max-w-[70ch]">
+                  {t('app.tag')}{' '}
+                  <span className="ml-1 inline-flex items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-primary-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-primary-strong)] whitespace-nowrap">
+                    <span aria-hidden="true">✦</span> Praana — life for everyone
+                  </span>
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-2">

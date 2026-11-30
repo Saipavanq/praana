@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AcousticMetrics, DialectCode } from '../types';
 
 interface SpeechRecognitionEventLike {
-  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+  results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
 }
 
 interface SpeechRecognitionLike {
@@ -19,6 +19,7 @@ interface SpeechRecognitionLike {
 export function useVoiceIntake() {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
+  const [finalTranscript, setFinalTranscript] = useState('');
   const [waveform, setWaveform] = useState<number[]>(new Array(24).fill(8));
   const [micError, setMicError] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -68,6 +69,7 @@ export function useVoiceIntake() {
     async (speechLang: string) => {
       setMicError(null);
       setTranscript('');
+      setFinalTranscript('');
       peakSpikesRef.current = 0;
 
       // Start Web Audio API analyser for real-time acoustic distress cues
@@ -138,7 +140,13 @@ export function useVoiceIntake() {
       };
       const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
 
-      if (SpeechRec) {
+      if (!SpeechRec) {
+        setMicError('Speech recognition is not supported in this browser. Use Chrome/Edge, or type your symptoms instead.');
+        stopAudioMonitor();
+        return;
+      }
+
+      {
         const rec = new SpeechRec();
         // Use the language the patient is actually speaking (derived from the
         // selected/detected UI language). Never hard-code a dialect here.
@@ -146,11 +154,17 @@ export function useVoiceIntake() {
         rec.continuous = true;
         rec.interimResults = true;
         rec.onresult = (event) => {
-          let full = '';
+          let final = '';
+          let interim = '';
           for (let i = 0; i < event.results.length; i++) {
-            full += event.results[i][0].transcript + ' ';
+            const part = event.results[i][0].transcript + ' ';
+            if (event.results[i].isFinal) final += part;
+            else interim += part;
           }
-          setTranscript(full.trim());
+          setTranscript((final + interim).trim());
+          // Only final results drive language detection so the UI never flips
+          // mid-sentence while the patient is still speaking.
+          if (final.trim()) setFinalTranscript(final.trim());
         };
         rec.onerror = () => {
           // Keep audio monitor running even if speech API errors
@@ -201,6 +215,7 @@ export function useVoiceIntake() {
   return {
     isListening,
     transcript,
+    finalTranscript,
     setTranscript,
     waveform,
     micError,
