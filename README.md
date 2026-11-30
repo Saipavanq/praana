@@ -4,6 +4,13 @@
 
 PRAANA is a voice-first healthcare web app for rural and underserved communities. Patients speak or type symptoms in their own language; the app highlights distress cues, explains urgency in plain words, and helps them find nearby hospitals, clinics, and medical stores. It is decision support only — not a medical diagnosis.
 
+## 🔴 Live website
+
+- **Web app:** https://praana-production.up.railway.app
+- **Backend API:** https://backend-production-b2a6b65c.up.railway.app/api/v1
+- **API docs (Swagger):** https://backend-production-b2a6b65c.up.railway.app/api/docs
+- **Source code:** https://github.com/Saipavanq/praana
+
 ## Features
 
 - **Vernacular voice intake** — Web Speech API + Web Audio distress cues (breathing, cough, voice strain).
